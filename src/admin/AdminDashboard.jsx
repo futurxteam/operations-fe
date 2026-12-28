@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { PdcaBadge, StatusBadge } from '../components/Badges';
 
 export default function AdminDashboard() {
+  const { hasPermission } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -25,7 +27,9 @@ export default function AdminDashboard() {
           <p>Real-time meetings, action plans, PDCA stages, and Eisenhower priority distribution</p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <Link to="/meetings" className="btn btn-primary">Schedule Meeting</Link>
+          {hasPermission('meeting.create') && (
+            <Link to="/meetings" className="btn btn-primary">Schedule Meeting</Link>
+          )}
           <Link to="/tasks" className="btn btn-secondary">View All Tasks</Link>
         </div>
       </div>
