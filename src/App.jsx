@@ -1,0 +1,56 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import AppLayout from './layouts/AppLayout';
+import Login from './Login';
+import AdminDashboard from './admin/AdminDashboard';
+import EmployeeDashboard from './employee/EmployeeDashboard';
+import ReviewerDashboard from './reviewer/ReviewerDashboard';
+import MeetingsView from './components/MeetingsView';
+import MeetingDetailView from './components/MeetingDetailView';
+import TasksView from './components/TasksView';
+import EisenhowerView from './components/EisenhowerView';
+import EmployeesView from './components/EmployeesView';
+import DepartmentsView from './components/DepartmentsView';
+import HandoverView from './components/HandoverView';
+import ReportsView from './components/ReportsView';
+import SettingsAuditView from './components/SettingsAuditView';
+
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading Weekly PDCA...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<AdminDashboard />} />
+            <Route path="my-portal" element={<EmployeeDashboard />} />
+            <Route path="meetings" element={<MeetingsView />} />
+            <Route path="meetings/:id" element={<MeetingDetailView />} />
+            <Route path="tasks" element={<TasksView />} />
+            <Route path="eisenhower" element={<EisenhowerView />} />
+            <Route path="reviews" element={<ReviewerDashboard />} />
+            <Route path="employees" element={<EmployeesView />} />
+            <Route path="departments" element={<DepartmentsView />} />
+            <Route path="handover" element={<HandoverView />} />
+            <Route path="reports" element={<ReportsView />} />
+            <Route path="settings" element={<SettingsAuditView />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

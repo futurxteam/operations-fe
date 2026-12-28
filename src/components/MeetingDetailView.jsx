@@ -1,0 +1,367 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
+import { PdcaBadge, StatusBadge } from './Badges';
+
+export default function MeetingDetailView() {
+  const { id } = useParams();
+  const { hasPermission } = useAuth();
+  const [data, setData] = useState(null);
+  const [minutes, setMinutes] = useState([]);
+  const [decisions, setDecisions] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [tab, setTab] = useState('agendas');
+  const [msg, setMsg] = useState('');
+
+  const [agendaForm, setAgendaForm] = useState({ title: '', pdcaStage: 'CHECK', priority: 'HIGH', expectedOutcome: '' });
+  const [minuteForm, setMinuteForm] = useState({ agendaId: '', discussionSummary: '', issues: '', observations: '' });
+  const [decisionForm, setDecisionForm] = useState({ title: '', description: '', pdcaStage: 'ACT', minuteId: '', isInformationalOnly: false });
+  const [actionModalDecision, setActionModalDecision] = useState(null);
+  const [actionTask, setActionTask] = useState({
+    title: '',
+    primaryOwnerId: '',
+    deadline: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+    pdcaStage: 'DO',
+    eisenhowerQuadrant: 'Q1',
+  });
+
+  async function loadAll() {
+    const [mRes, minRes, decRes, uRes] = await Promise.all([
+      api.get(`/meetings/${id}`),
+      api.get(`/minutes?meetingId=${id}`),
+      api.get(`/decisions?meetingId=${id}`),
+      api.get('/users?limit=100'),
+    ]);
+    setData(mRes);
+    setMinutes(minRes.minutes || []);
+    setDecisions(decRes.decisions || []);
+    setUsers(uRes.users || []);
+    if (mRes.agendas?.[0] && !minuteForm.agendaId) {
+      setMinuteForm((prev) => ({ ...prev, agendaId: mRes.agendas[0]._id }));
+    }
+  }
+
+  useEffect(() => {
+    loadAll();
+  }, [id]);
+
+  async function addAgenda(e) {
+    e.preventDefault();
+    await api.post('/agendas', { meetingId: id, ...agendaForm });
+    setAgendaForm({ title: '', pdcaStage: 'CHECK', priority: 'HIGH', expectedOutcome: '' });
+    setMsg('Agenda item added.');
+    loadAll();
+  }
+
+  async function addMinute(e) {
+    e.preventDefault();
+    await api.post('/minutes', {
+      meetingId: id,
+      agendaId: minuteForm.agendaId,
+      discussionSummary: minuteForm.discussionSummary,
+      issues: minuteForm.issues ? minuteForm.issues.split('\n').filter(Boolean) : [],
+      observations: minuteForm.observations ? minuteForm.observations.split('\n').filter(Boolean) : [],
+    });
+    setMinuteForm({ ...minuteForm, discussionSummary: '', issues: '', observations: '' });
+    setMsg('Structured minute recorded.');
+    loadAll();
+  }
+
+  async function approveMinute(minuteId) {
+    await api.post(`/minutes/${minuteId}/approve`);
+    setMsg('Minutes approved.');
+    loadAll();
+  }
+
+  async function addDecision(e) {
+    e.preventDefault();
+    await api.post('/decisions', { meetingId: id, ...decisionForm });
+    setDecisionForm({ title: '', description: '', pdcaStage: 'ACT', minuteId: '', isInformationalOnly: false });
+    setMsg('Decision recorded.');
+    loadAll();
+  }
+
+  async function generateTaskFromDecision(e) {
+    e.preventDefault();
+    await api.post(`/decisions/${actionModalDecision._id}/generate-tasks`, { tasks: [actionTask] });
+    setActionModalDecision(null);
+    setMsg('Action plan task generated and assigned!');
+    loadAll();
+  }
+
+  if (!data) return <div className="card">Loading meeting workspace...</div>;
+  const { meeting, participants, agendas } = data;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2>{meeting.meetingCode} — {meeting.title}</h2>
+          <p>
+            {new Date(meeting.date).toLocaleDateString()} ({meeting.startTime}–{meeting.endTime}) • Provider: {meeting.meetingProvider}
+          </p>
+        </div>
+        <StatusBadge status={meeting.status} />
+      </div>
+
+      {msg && <div className="alert-success">{msg}</div>}
+
+      <div className="tabs">
+        <button className={`tab-btn ${tab === 'agendas' ? 'active' : ''}`} onClick={() => setTab('agendas')}>Agendas ({agendas.length})</button>
+        <button className={`tab-btn ${tab === 'minutes' ? 'active' : ''}`} onClick={() => setTab('minutes')}>Minutes ({minutes.length})</button>
+        <button className={`tab-btn ${tab === 'decisions' ? 'active' : ''}`} onClick={() => setTab('decisions')}>Decisions & Action Plans ({decisions.length})</button>
+        <button className={`tab-btn ${tab === 'participants' ? 'active' : ''}`} onClick={() => setTab('participants')}>Participants ({participants.length})</button>
+      </div>
+
+      {tab === 'agendas' && (
+        <div className="grid-2">
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Agenda Items</h3>
+            {agendas.map((a) => (
+              <div key={a._id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <strong>#{a.order} {a.title}</strong>
+                  <PdcaBadge stage={a.pdcaStage} />
+                </div>
+                <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  Expected outcome: {a.expectedOutcome || 'N/A'} • Priority: {a.priority}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {hasPermission('agenda.manage') && (
+            <div className="card">
+              <h3 style={{ marginBottom: 12 }}>Add Agenda Item</h3>
+              <form onSubmit={addAgenda}>
+                <div className="form-group">
+                  <label>Agenda Title</label>
+                  <input className="form-control" value={agendaForm.title} onChange={(e) => setAgendaForm({ ...agendaForm, title: e.target.value })} required />
+                </div>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>PDCA Stage</label>
+                    <select className="form-control" value={agendaForm.pdcaStage} onChange={(e) => setAgendaForm({ ...agendaForm, pdcaStage: e.target.value })}>
+                      <option value="PLAN">PLAN</option>
+                      <option value="DO">DO</option>
+                      <option value="CHECK">CHECK</option>
+                      <option value="ACT">ACT</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label>Priority</label>
+                    <select className="form-control" value={agendaForm.priority} onChange={(e) => setAgendaForm({ ...agendaForm, priority: e.target.value })}>
+                      <option value="LOW">LOW</option>
+                      <option value="MEDIUM">MEDIUM</option>
+                      <option value="HIGH">HIGH</option>
+                      <option value="CRITICAL">CRITICAL</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>Expected Outcome</label>
+                  <input className="form-control" value={agendaForm.expectedOutcome} onChange={(e) => setAgendaForm({ ...agendaForm, expectedOutcome: e.target.value })} />
+                </div>
+                <button className="btn btn-primary" type="submit">Add Agenda</button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'minutes' && (
+        <div className="grid-2">
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Structured Minutes</h3>
+            {minutes.map((m) => (
+              <div key={m._id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <strong>Agenda: {m.agendaId?.title || 'Item'} (v{m.currentVersion})</strong>
+                  <StatusBadge status={m.approvalStatus} />
+                </div>
+                <p style={{ fontSize: '0.88rem', marginBottom: 6 }}>{m.discussionSummary}</p>
+                {m.issues?.length > 0 && (
+                  <div style={{ fontSize: '0.82rem', color: 'var(--danger)' }}>Issues: {m.issues.join('; ')}</div>
+                )}
+                {hasPermission('minutes.approve') && m.approvalStatus !== 'APPROVED' && (
+                  <button className="btn btn-success btn-sm" style={{ marginTop: 8 }} onClick={() => approveMinute(m._id)}>
+                    Approve Minutes
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {hasPermission('minutes.write') && (
+            <div className="card">
+              <h3 style={{ marginBottom: 12 }}>Record Structured Minute</h3>
+              <form onSubmit={addMinute}>
+                <div className="form-group">
+                  <label>Agenda Item</label>
+                  <select className="form-control" value={minuteForm.agendaId} onChange={(e) => setMinuteForm({ ...minuteForm, agendaId: e.target.value })} required>
+                    <option value="">Select agenda...</option>
+                    {agendas.map((a) => (
+                      <option key={a._id} value={a._id}>#{a.order} {a.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Discussion Summary</label>
+                  <textarea className="form-control" rows={3} value={minuteForm.discussionSummary} onChange={(e) => setMinuteForm({ ...minuteForm, discussionSummary: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label>Issues Identified (one per line)</label>
+                  <textarea className="form-control" rows={2} value={minuteForm.issues} onChange={(e) => setMinuteForm({ ...minuteForm, issues: e.target.value })} />
+                </div>
+                <button className="btn btn-primary" type="submit">Save Minute</button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'decisions' && (
+        <div className="grid-2">
+          <div className="card">
+            <h3 style={{ marginBottom: 12 }}>Decisions Log</h3>
+            {decisions.map((d) => (
+              <div key={d._id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <strong>{d.decisionCode} — {d.title}</strong>
+                  <PdcaBadge stage={d.pdcaStage} />
+                </div>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 4 }}>{d.description}</p>
+                {!d.isInformationalOnly && hasPermission('task.create') && (
+                  <button
+                    className="btn btn-primary btn-sm"
+                    style={{ marginTop: 8 }}
+                    onClick={() => {
+                      setActionModalDecision(d);
+                      setActionTask({ ...actionTask, title: d.title, pdcaStage: d.pdcaStage });
+                    }}
+                  >
+                    + Generate Action Task
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {hasPermission('decision.manage') && (
+            <div className="card">
+              <h3 style={{ marginBottom: 12 }}>Record Decision</h3>
+              <form onSubmit={addDecision}>
+                <div className="form-group">
+                  <label>Decision Title</label>
+                  <input className="form-control" value={decisionForm.title} onChange={(e) => setDecisionForm({ ...decisionForm, title: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label>Description</label>
+                  <textarea className="form-control" rows={3} value={decisionForm.description} onChange={(e) => setDecisionForm({ ...decisionForm, description: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>PDCA Stage</label>
+                  <select className="form-control" value={decisionForm.pdcaStage} onChange={(e) => setDecisionForm({ ...decisionForm, pdcaStage: e.target.value })}>
+                    <option value="PLAN">PLAN</option>
+                    <option value="DO">DO</option>
+                    <option value="CHECK">CHECK</option>
+                    <option value="ACT">ACT</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={decisionForm.isInformationalOnly}
+                      onChange={(e) => setDecisionForm({ ...decisionForm, isInformationalOnly: e.target.checked })}
+                      style={{ marginRight: 8 }}
+                    />
+                    Informational only (no task required)
+                  </label>
+                </div>
+                <button className="btn btn-primary" type="submit">Save Decision</button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'participants' && (
+        <div className="card">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Attendance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {participants.map((p) => (
+                <tr key={p._id}>
+                  <td>{p.userId?.name}</td>
+                  <td>{p.userId?.email}</td>
+                  <td>{p.role}</td>
+                  <td><span className="badge badge-blue">{p.attendanceStatus}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {actionModalDecision && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <div className="modal-header">
+              <h3>Generate Action Plan from {actionModalDecision.decisionCode}</h3>
+              <button className="btn btn-secondary btn-sm" onClick={() => setActionModalDecision(null)}>Close</button>
+            </div>
+            <form onSubmit={generateTaskFromDecision}>
+              <div className="form-group">
+                <label>Task Title</label>
+                <input className="form-control" value={actionTask.title} onChange={(e) => setActionTask({ ...actionTask, title: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label>Primary Owner</label>
+                <select className="form-control" value={actionTask.primaryOwnerId} onChange={(e) => setActionTask({ ...actionTask, primaryOwnerId: e.target.value })} required>
+                  <option value="">Select owner...</option>
+                  {users.map((u) => (
+                    <option key={u._id} value={u._id}>{u.name} ({u.designation})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>PDCA Stage</label>
+                  <select className="form-control" value={actionTask.pdcaStage} onChange={(e) => setActionTask({ ...actionTask, pdcaStage: e.target.value })}>
+                    <option value="PLAN">PLAN</option>
+                    <option value="DO">DO</option>
+                    <option value="CHECK">CHECK</option>
+                    <option value="ACT">ACT</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Eisenhower Quadrant</label>
+                  <select className="form-control" value={actionTask.eisenhowerQuadrant} onChange={(e) => setActionTask({ ...actionTask, eisenhowerQuadrant: e.target.value })}>
+                    <option value="Q1">Q1 — Urgent & Important</option>
+                    <option value="Q2">Q2 — Important, Not Urgent</option>
+                    <option value="Q3">Q3 — Urgent, Not Important</option>
+                    <option value="Q4">Q4 — Neither</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Deadline</label>
+                <input type="date" className="form-control" value={actionTask.deadline} onChange={(e) => setActionTask({ ...actionTask, deadline: e.target.value })} required />
+              </div>
+              <button className="btn btn-primary" type="submit">Create & Assign Task</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

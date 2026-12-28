@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { StatusBadge } from './Badges';
+
+export default function HandoverView() {
+  const [users, setUsers] = useState([]);
+  const [handovers, setHandovers] = useState([]);
+  const [fromUserId, setFromUserId] = useState('');
+  const [toUserId, setToUserId] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [reason, setReason] = useState('Role Transition');
+  const [deactivateFromUser, setDeactivateFromUser] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  async function load() {
+    const [uRes, hRes] = await Promise.all([api.get('/users?limit=100'), api.get('/handovers')]);
+    setUsers(uRes.users || []);
+    setHandovers(hRes.handovers || []);
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function loadPreview(uid) {
+    setFromUserId(uid);
+    if (!uid) {
+      setPreview(null);
+      return;
+    }
+    const res = await api.get(`/handovers/preview/${uid}`);
+    setPreview(res);
+  }
+
+  async function executeHandover(e) {
+    e.preventDefault();
+    await api.post('/handovers', {
+      fromUserId,
+      toUserId,
+      taskIds: preview?.activeTasks?.map((t) => t._id) || [],
+      meetingIds: preview?.ownedMeetings?.map((m) => m._id) || [],
+      reason,
+      deactivateFromUser,
+    });
+    setMsg('Handover completed while preserving all original owner & audit records.');
+    setPreview(null);
+    setFromUserId('');
+    setToUserId('');
+    load();
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2>Employee Task Handover</h2>
+          <p>Transfer active tasks and meeting ownership systematically without losing historical records</p>
+        </div>
+      </div>
+
+      {msg && <div className="alert-success">{msg}</div>}
+
+      <div className="grid-2" style={{ marginBottom: 20 }}>
+        <div className="card">
+          <h3 style={{ marginBottom: 12 }}>Execute Handover</h3>
+          <form onSubmit={executeHandover}>
+            <div className="form-group">
+              <label>Outgoing / Transitioning Employee</label>
+              <select className="form-control" value={fromUserId} onChange={(e) => loadPreview(e.target.value)} required>
+                <option value="">Select employee...</option>
+                {users.map((u) => <option key={u._id} value={u._id}>{u.name} ({u.employeeId})</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Receiving Employee</label>
+              <select className="form-control" value={toUserId} onChange={(e) => setToUserId(e.target.value)} required>
+                <option value="">Select recipient...</option>
+                {users.filter((u) => u._id !== fromUserId).map((u) => (
+                  <option key={u._id} value={u._id}>{u.name} ({u.employeeId})</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Reason</label>
+              <input className="form-control" value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>
+                <input type="checkbox" checked={deactivateFromUser} onChange={(e) => setDeactivateFromUser(e.target.checked)} style={{ marginRight: 8 }} />
+                Mark outgoing employee as TRANSFERRED
+              </label>
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={!fromUserId || !toUserId}>
+              Transfer All Active Responsibilities
+            </button>
+          </form>
+        </div>
+
+        <div className="card">
+          <h3 style={{ marginBottom: 12 }}>Active Items Preview</h3>
+          {!preview ? (
+            <p style={{ color: 'var(--text-muted)' }}>Select an outgoing employee to inspect pending tasks & meetings.</p>
+          ) : (
+            <>
+              <div style={{ marginBottom: 10 }}>
+                <strong>Active Tasks ({preview.activeTasks.length})</strong>
+                {preview.activeTasks.map((t) => (
+                  <div key={t._id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{t.taskCode} — {t.title}</span>
+                    <StatusBadge status={t.status} />
+                  </div>
+                ))}
+              </div>
+              <div>
+                <strong>Owned Upcoming Meetings ({preview.ownedMeetings.length})</strong>
+                {preview.ownedMeetings.map((m) => (
+                  <div key={m._id} style={{ padding: '6px 0', fontSize: '0.86rem' }}>{m.meetingCode} — {m.title}</div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 style={{ marginBottom: 12 }}>Handover History</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>From</th>
+              <th>To</th>
+              <th>Tasks Transferred</th>
+              <th>Reason</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {handovers.map((h) => (
+              <tr key={h._id}>
+                <td>{h.fromUserId?.name}</td>
+                <td>{h.toUserId?.name}</td>
+                <td>{h.reassignedTaskIds?.length || 0}</td>
+                <td>{h.reason}</td>
+                <td>{new Date(h.createdAt).toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
