@@ -4,6 +4,7 @@ import { PdcaBadge, EisenhowerBadge, StatusBadge } from './Badges';
 
 export default function ReportsView() {
   const [tasks, setTasks] = useState([]);
+  const [exporting, setExporting] = useState('');
   const [filters, setFilters] = useState({ pdcaStage: '', eisenhowerQuadrant: '', overdue: '' });
 
   async function load() {
@@ -18,13 +19,18 @@ export default function ReportsView() {
     load();
   }, [filters.pdcaStage, filters.eisenhowerQuadrant, filters.overdue]);
 
-  function exportReport(format) {
-    const qs = new URLSearchParams({
-      format,
-      ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
-    }).toString();
-    const ext = format === 'excel' ? 'xlsx' : format;
-    api.downloadFile(`/reports/export?${qs}`, `pdca-tasks-report.${ext}`);
+  async function exportReport(format) {
+    setExporting(format);
+    try {
+      const qs = new URLSearchParams({
+        format,
+        ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
+      }).toString();
+      const ext = format === 'excel' ? 'xlsx' : format;
+      await api.downloadFile(`/reports/export?${qs}`, `pdca-tasks-report.${ext}`);
+    } finally {
+      setExporting('');
+    }
   }
 
   return (
@@ -35,9 +41,15 @@ export default function ReportsView() {
           <p>Filter PDCA, Eisenhower, and overdue tasks and export to PDF, Excel, or CSV</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-secondary" onClick={() => exportReport('csv')}>Export CSV</button>
-          <button className="btn btn-secondary" onClick={() => exportReport('excel')}>Export Excel</button>
-          <button className="btn btn-primary" onClick={() => exportReport('pdf')}>Export PDF</button>
+          <button className="btn btn-secondary" disabled={Boolean(exporting)} onClick={() => exportReport('csv')}>
+            {exporting === 'csv' ? <><span className="spinner" /> Exporting...</> : 'Export CSV'}
+          </button>
+          <button className="btn btn-secondary" disabled={Boolean(exporting)} onClick={() => exportReport('excel')}>
+            {exporting === 'excel' ? <><span className="spinner" /> Exporting...</> : 'Export Excel'}
+          </button>
+          <button className="btn btn-primary" disabled={Boolean(exporting)} onClick={() => exportReport('pdf')}>
+            {exporting === 'pdf' ? <><span className="spinner" /> Exporting...</> : 'Export PDF'}
+          </button>
         </div>
       </div>
 

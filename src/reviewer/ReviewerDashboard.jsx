@@ -6,6 +6,7 @@ export default function ReviewerDashboard() {
   const [tasks, setTasks] = useState([]);
   const [comments, setComments] = useState({});
   const [msg, setMsg] = useState('');
+  const [busyId, setBusyId] = useState('');
 
   async function load() {
     const res = await api.get('/tasks?status=SUBMITTED_FOR_REVIEW&limit=50');
@@ -17,12 +18,17 @@ export default function ReviewerDashboard() {
   }, []);
 
   async function handleReview(taskId, decision) {
-    await api.post(`/tasks/${taskId}/reviews`, {
-      decision,
-      comments: comments[taskId] || (decision === 'APPROVED' ? 'Verified and approved' : 'Needs revision'),
-    });
-    setMsg(`Task review recorded as ${decision}.`);
-    load();
+    setBusyId(`${taskId}-${decision}`);
+    try {
+      await api.post(`/tasks/${taskId}/reviews`, {
+        decision,
+        comments: comments[taskId] || (decision === 'APPROVED' ? 'Verified and approved' : 'Needs revision'),
+      });
+      setMsg(`Task review recorded as ${decision}.`);
+      await load();
+    } finally {
+      setBusyId('');
+    }
   }
 
   return (
@@ -73,8 +79,20 @@ export default function ReviewerDashboard() {
                       />
                     </td>
                     <td style={{ display: 'flex', gap: 6 }}>
-                      <button className="btn btn-success btn-sm" onClick={() => handleReview(t._id, 'APPROVED')}>Approve</button>
-                      <button className="btn btn-danger btn-sm" onClick={() => handleReview(t._id, 'REJECTED')}>Reject</button>
+                      <button
+                        className="btn btn-success btn-sm"
+                        disabled={busyId.startsWith(`${t._id}-`)}
+                        onClick={() => handleReview(t._id, 'APPROVED')}
+                      >
+                        {busyId === `${t._id}-APPROVED` ? <><span className="spinner" /> Approving...</> : 'Approve'}
+                      </button>
+                      <button
+                        className="btn btn-danger btn-sm"
+                        disabled={busyId.startsWith(`${t._id}-`)}
+                        onClick={() => handleReview(t._id, 'REJECTED')}
+                      >
+                        {busyId === `${t._id}-REJECTED` ? <><span className="spinner" /> Rejecting...</> : 'Reject'}
+                      </button>
                     </td>
                   </tr>
                 ))}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { PdcaBadge, StatusBadge } from './Badges';
+import { EisenhowerBadge, PdcaBadge, StatusBadge } from './Badges';
 
 export default function MeetingDetailView() {
   const { id } = useParams();
@@ -10,9 +10,12 @@ export default function MeetingDetailView() {
   const [data, setData] = useState(null);
   const [minutes, setMinutes] = useState([]);
   const [decisions, setDecisions] = useState([]);
+  const [meetingTasks, setMeetingTasks] = useState([]);
   const [users, setUsers] = useState([]);
   const [tab, setTab] = useState('agendas');
   const [msg, setMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
+  const [busyKey, setBusyKey] = useState('');
 
   const [agendaForm, setAgendaForm] = useState({ title: '', pdcaStage: 'CHECK', priority: 'HIGH', expectedOutcome: '' });
   const [minuteForm, setMinuteForm] = useState({ agendaId: '', discussionSummary: '', issues: '', observations: '' });
@@ -27,15 +30,17 @@ export default function MeetingDetailView() {
   });
 
   async function loadAll() {
-    const [mRes, minRes, decRes, uRes] = await Promise.all([
+    const [mRes, minRes, decRes, tRes, uRes] = await Promise.all([
       api.get(`/meetings/${id}`),
       api.get(`/minutes?meetingId=${id}`),
       api.get(`/decisions?meetingId=${id}`),
+      api.get(`/tasks?sourceMeetingId=${id}&limit=100`),
       api.get('/users?limit=100'),
     ]);
     setData(mRes);
     setMinutes(minRes.minutes || []);
     setDecisions(decRes.decisions || []);
+    setMeetingTasks(tRes.tasks || []);
     setUsers(uRes.users || []);
     if (mRes.agendas?.[0] && !minuteForm.agendaId) {
       setMinuteForm((prev) => ({ ...prev, agendaId: mRes.agendas[0]._id }));
@@ -46,51 +51,73 @@ export default function MeetingDetailView() {
     loadAll();
   }, [id]);
 
-  async function addAgenda(e) {
-    e.preventDefault();
-    await api.post('/agendas', { meetingId: id, ...agendaForm });
-    setAgendaForm({ title: '', pdcaStage: 'CHECK', priority: 'HIGH', expectedOutcome: '' });
-    setMsg('Agenda item added.');
-    loadAll();
+  async function runAction(key, fn) {
+    setBusyKey(key);
+    setErrMsg('');
+    try {
+      await fn();
+    } catch (err) {
+      setErrMsg(err.message || 'Action failed');
+    } finally {
+      setBusyKey('');
+    }
   }
 
-  async function addMinute(e) {
+  function addAgenda(e) {
     e.preventDefault();
-    await api.post('/minutes', {
-      meetingId: id,
-      agendaId: minuteForm.agendaId,
-      discussionSummary: minuteForm.discussionSummary,
-      issues: minuteForm.issues ? minuteForm.issues.split('\n').filter(Boolean) : [],
-      observations: minuteForm.observations ? minuteForm.observations.split('\n').filter(Boolean) : [],
+    runAction('agenda', async () => {
+      await api.post('/agendas', { meetingId: id, ...agendaForm });
+      setAgendaForm({ title: '', pdcaStage: 'CHECK', priority: 'HIGH', expectedOutcome: '' });
+      setMsg('Agenda item added.');
+      await loadAll();
     });
-    setMinuteForm({ ...minuteForm, discussionSummary: '', issues: '', observations: '' });
-    setMsg('Structured minute recorded.');
-    loadAll();
   }
 
-  async function approveMinute(minuteId) {
-    await api.post(`/minutes/${minuteId}/approve`);
-    setMsg('Minutes approved.');
-    loadAll();
-  }
-
-  async function addDecision(e) {
+  function addMinute(e) {
     e.preventDefault();
-    await api.post('/decisions', { meetingId: id, ...decisionForm });
-    setDecisionForm({ title: '', description: '', pdcaStage: 'ACT', minuteId: '', isInformationalOnly: false });
-    setMsg('Decision recorded.');
-    loadAll();
+    runAction('minute', async () => {
+      await api.post('/minutes', {
+        meetingId: id,
+        agendaId: minuteForm.agendaId,
+        discussionSummary: minuteForm.discussionSummary,
+        issues: minuteForm.issues ? minuteForm.issues.split('\n').filter(Boolean) : [],
+        observations: minuteForm.observations ? minuteForm.observations.split('\n').filter(Boolean) : [],
+      });
+      setMinuteForm({ ...minuteForm, discussionSummary: '', issues: '', observations: '' });
+      setMsg('Structured minute recorded.');
+      await loadAll();
+    });
   }
 
-  async function generateTaskFromDecision(e) {
+  function approveMinute(minuteId) {
+    runAction(`approve-${minuteId}`, async () => {
+      await api.post(`/minutes/${minuteId}/approve`);
+      setMsg('Minutes approved.');
+      await loadAll();
+    });
+  }
+
+  function addDecision(e) {
     e.preventDefault();
-    await api.post(`/decisions/${actionModalDecision._id}/generate-tasks`, { tasks: [actionTask] });
-    setActionModalDecision(null);
-    setMsg('Action plan task generated and assigned!');
-    loadAll();
+    runAction('decision', async () => {
+      await api.post('/decisions', { meetingId: id, ...decisionForm });
+      setDecisionForm({ title: '', description: '', pdcaStage: 'ACT', minuteId: '', isInformationalOnly: false });
+      setMsg('Decision recorded.');
+      await loadAll();
+    });
   }
 
-  if (!data) return <div className="card">Loading meeting workspace...</div>;
+  function generateTaskFromDecision(e) {
+    e.preventDefault();
+    runAction('generate-task', async () => {
+      await api.post(`/decisions/${actionModalDecision._id}/generate-tasks`, { tasks: [actionTask] });
+      setActionModalDecision(null);
+      setMsg('Action plan task generated and assigned!');
+      await loadAll();
+    });
+  }
+
+  if (!data) return <div className="card"><span className="spinner" style={{ marginRight: 8 }} />Loading meeting workspace...</div>;
   const { meeting, participants, agendas } = data;
 
   return (
@@ -106,6 +133,7 @@ export default function MeetingDetailView() {
       </div>
 
       {msg && <div className="alert-success">{msg}</div>}
+      {errMsg && <div className="alert-error">{errMsg}</div>}
 
       <div className="tabs">
         <button className={`tab-btn ${tab === 'agendas' ? 'active' : ''}`} onClick={() => setTab('agendas')}>Agendas ({agendas.length})</button>
@@ -163,7 +191,9 @@ export default function MeetingDetailView() {
                   <label>Expected Outcome</label>
                   <input className="form-control" value={agendaForm.expectedOutcome} onChange={(e) => setAgendaForm({ ...agendaForm, expectedOutcome: e.target.value })} />
                 </div>
-                <button className="btn btn-primary" type="submit">Add Agenda</button>
+                <button className="btn btn-primary" type="submit" disabled={busyKey === 'agenda'}>
+                  {busyKey === 'agenda' ? <><span className="spinner" /> Adding...</> : 'Add Agenda'}
+                </button>
               </form>
             </div>
           )}
@@ -185,8 +215,13 @@ export default function MeetingDetailView() {
                   <div style={{ fontSize: '0.82rem', color: 'var(--danger)' }}>Issues: {m.issues.join('; ')}</div>
                 )}
                 {hasPermission('minutes.approve') && m.approvalStatus !== 'APPROVED' && (
-                  <button className="btn btn-success btn-sm" style={{ marginTop: 8 }} onClick={() => approveMinute(m._id)}>
-                    Approve Minutes
+                  <button
+                    className="btn btn-success btn-sm"
+                    style={{ marginTop: 8 }}
+                    disabled={busyKey === `approve-${m._id}`}
+                    onClick={() => approveMinute(m._id)}
+                  >
+                    {busyKey === `approve-${m._id}` ? <><span className="spinner" /> Approving...</> : 'Approve Minutes'}
                   </button>
                 )}
               </div>
@@ -214,7 +249,9 @@ export default function MeetingDetailView() {
                   <label>Issues Identified (one per line)</label>
                   <textarea className="form-control" rows={2} value={minuteForm.issues} onChange={(e) => setMinuteForm({ ...minuteForm, issues: e.target.value })} />
                 </div>
-                <button className="btn btn-primary" type="submit">Save Minute</button>
+                <button className="btn btn-primary" type="submit" disabled={busyKey === 'minute'}>
+                  {busyKey === 'minute' ? <><span className="spinner" /> Saving...</> : 'Save Minute'}
+                </button>
               </form>
             </div>
           )}
@@ -225,27 +262,69 @@ export default function MeetingDetailView() {
         <div className="grid-2">
           <div className="card">
             <h3 style={{ marginBottom: 12 }}>Decisions Log</h3>
-            {decisions.map((d) => (
-              <div key={d._id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <strong>{d.decisionCode} — {d.title}</strong>
-                  <PdcaBadge stage={d.pdcaStage} />
+            {decisions.map((d) => {
+              const linkedTasks = meetingTasks.filter(
+                (t) => String(t.sourceDecisionId?._id || t.sourceDecisionId || '') === String(d._id)
+              );
+              return (
+                <div key={d._id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <strong>{d.decisionCode} — {d.title}</strong>
+                    <PdcaBadge stage={d.pdcaStage} />
+                  </div>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 4 }}>{d.description}</p>
+
+                  {linkedTasks.length > 0 && (
+                    <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--border)' }}>
+                      <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
+                        GENERATED ACTION TASKS ({linkedTasks.length})
+                      </div>
+                      {linkedTasks.map((t) => (
+                        <div
+                          key={t._id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            padding: '6px 8px',
+                            background: '#f8fafc',
+                            borderRadius: 6,
+                            marginBottom: 4,
+                            fontSize: '0.81rem',
+                          }}
+                        >
+                          <div>
+                            <strong>{t.taskCode}</strong> — {t.title}
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              Owner: {t.primaryOwnerId?.name || 'Unassigned'} • Due: {new Date(t.deadline).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                            <PdcaBadge stage={t.pdcaStage} />
+                            <EisenhowerBadge quadrant={t.eisenhowerQuadrant} />
+                            <StatusBadge status={t.status} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {!d.isInformationalOnly && hasPermission('task.create') && (
+                    <button
+                      className="btn btn-primary btn-sm"
+                      style={{ marginTop: 8 }}
+                      onClick={() => {
+                        setActionModalDecision(d);
+                        setActionTask({ ...actionTask, title: d.title, pdcaStage: d.pdcaStage });
+                      }}
+                    >
+                      + Generate Action Task
+                    </button>
+                  )}
                 </div>
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 4 }}>{d.description}</p>
-                {!d.isInformationalOnly && hasPermission('task.create') && (
-                  <button
-                    className="btn btn-primary btn-sm"
-                    style={{ marginTop: 8 }}
-                    onClick={() => {
-                      setActionModalDecision(d);
-                      setActionTask({ ...actionTask, title: d.title, pdcaStage: d.pdcaStage });
-                    }}
-                  >
-                    + Generate Action Task
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {hasPermission('decision.manage') && (
@@ -280,7 +359,9 @@ export default function MeetingDetailView() {
                     Informational only (no task required)
                   </label>
                 </div>
-                <button className="btn btn-primary" type="submit">Save Decision</button>
+                <button className="btn btn-primary" type="submit" disabled={busyKey === 'decision'}>
+                  {busyKey === 'decision' ? <><span className="spinner" /> Saving...</> : 'Save Decision'}
+                </button>
               </form>
             </div>
           )}
@@ -317,7 +398,7 @@ export default function MeetingDetailView() {
           <div className="modal-card">
             <div className="modal-header">
               <h3>Generate Action Plan from {actionModalDecision.decisionCode}</h3>
-              <button className="btn btn-secondary btn-sm" onClick={() => setActionModalDecision(null)}>Close</button>
+              <button className="btn btn-secondary btn-sm" disabled={busyKey === 'generate-task'} onClick={() => setActionModalDecision(null)}>Close</button>
             </div>
             <form onSubmit={generateTaskFromDecision}>
               <div className="form-group">
@@ -357,7 +438,9 @@ export default function MeetingDetailView() {
                 <label>Deadline</label>
                 <input type="date" className="form-control" value={actionTask.deadline} onChange={(e) => setActionTask({ ...actionTask, deadline: e.target.value })} required />
               </div>
-              <button className="btn btn-primary" type="submit">Create & Assign Task</button>
+              <button className="btn btn-primary" type="submit" disabled={busyKey === 'generate-task'}>
+                {busyKey === 'generate-task' ? <><span className="spinner" /> Creating...</> : 'Create & Assign Task'}
+              </button>
             </form>
           </div>
         </div>

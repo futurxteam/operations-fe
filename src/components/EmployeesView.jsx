@@ -6,6 +6,7 @@ export default function EmployeesView() {
   const [departments, setDepartments] = useState([]);
   const [roles, setRoles] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     employeeId: '',
     name: '',
@@ -29,10 +30,15 @@ export default function EmployeesView() {
 
   async function handleCreate(e) {
     e.preventDefault();
-    await api.post('/users', form);
-    setShowCreate(false);
-    setForm({ employeeId: '', name: '', email: '', password: '', designation: 'Employee', departmentId: '', roleIds: [] });
-    load();
+    setSubmitting(true);
+    try {
+      await api.post('/users', form);
+      setShowCreate(false);
+      setForm({ employeeId: '', name: '', email: '', password: '', designation: 'Employee', departmentId: '', roleIds: [] });
+      await load();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -128,7 +134,9 @@ export default function EmployeesView() {
                   {roles.map((r) => <option key={r._id} value={r._id}>{r.name} ({r.scope})</option>)}
                 </select>
               </div>
-              <button className="btn btn-primary" type="submit">Create Employee</button>
+              <button className="btn btn-primary" type="submit" disabled={submitting}>
+                {submitting ? <><span className="spinner" /> Creating...</> : 'Create Employee'}
+              </button>
             </form>
           </div>
         </div>

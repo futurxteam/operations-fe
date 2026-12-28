@@ -10,6 +10,7 @@ export default function HandoverView() {
   const [preview, setPreview] = useState(null);
   const [reason, setReason] = useState('Role Transition');
   const [deactivateFromUser, setDeactivateFromUser] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
 
   async function load() {
@@ -34,19 +35,24 @@ export default function HandoverView() {
 
   async function executeHandover(e) {
     e.preventDefault();
-    await api.post('/handovers', {
-      fromUserId,
-      toUserId,
-      taskIds: preview?.activeTasks?.map((t) => t._id) || [],
-      meetingIds: preview?.ownedMeetings?.map((m) => m._id) || [],
-      reason,
-      deactivateFromUser,
-    });
-    setMsg('Handover completed while preserving all original owner & audit records.');
-    setPreview(null);
-    setFromUserId('');
-    setToUserId('');
-    load();
+    setSubmitting(true);
+    try {
+      await api.post('/handovers', {
+        fromUserId,
+        toUserId,
+        taskIds: preview?.activeTasks?.map((t) => t._id) || [],
+        meetingIds: preview?.ownedMeetings?.map((m) => m._id) || [],
+        reason,
+        deactivateFromUser,
+      });
+      setMsg('Handover completed while preserving all original owner & audit records.');
+      setPreview(null);
+      setFromUserId('');
+      setToUserId('');
+      await load();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -90,8 +96,8 @@ export default function HandoverView() {
                 Mark outgoing employee as TRANSFERRED
               </label>
             </div>
-            <button className="btn btn-primary" type="submit" disabled={!fromUserId || !toUserId}>
-              Transfer All Active Responsibilities
+            <button className="btn btn-primary" type="submit" disabled={submitting || !fromUserId || !toUserId}>
+              {submitting ? <><span className="spinner" /> Transferring...</> : 'Transfer All Active Responsibilities'}
             </button>
           </form>
         </div>

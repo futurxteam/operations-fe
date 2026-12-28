@@ -4,6 +4,7 @@ import { api } from '../api';
 export default function DepartmentsView() {
   const [departments, setDepartments] = useState([]);
   const [users, setUsers] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ name: '', code: '', description: '', headUserId: '' });
 
   async function load() {
@@ -18,9 +19,14 @@ export default function DepartmentsView() {
 
   async function handleCreate(e) {
     e.preventDefault();
-    await api.post('/departments', form);
-    setForm({ name: '', code: '', description: '', headUserId: '' });
-    load();
+    setSubmitting(true);
+    try {
+      await api.post('/departments', form);
+      setForm({ name: '', code: '', description: '', headUserId: '' });
+      await load();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -73,7 +79,9 @@ export default function DepartmentsView() {
                 {users.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
               </select>
             </div>
-            <button className="btn btn-primary" type="submit">Add Department</button>
+            <button className="btn btn-primary" type="submit" disabled={submitting}>
+              {submitting ? <><span className="spinner" /> Adding...</> : 'Add Department'}
+            </button>
           </form>
         </div>
       </div>

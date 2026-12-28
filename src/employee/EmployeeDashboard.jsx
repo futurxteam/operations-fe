@@ -8,6 +8,7 @@ export default function EmployeeDashboard() {
   const [progressForm, setProgressForm] = useState({ progressPercent: 0, status: 'IN_PROGRESS', comment: '', blockers: '' });
   const [submitNotes, setSubmitNotes] = useState('');
   const [message, setMessage] = useState('');
+  const [busyKey, setBusyKey] = useState('');
 
   async function loadPortal() {
     const res = await api.get('/dashboards/my');
@@ -20,17 +21,27 @@ export default function EmployeeDashboard() {
 
   async function handleProgressUpdate(e) {
     e.preventDefault();
-    await api.post(`/tasks/${selectedTask._id}/updates`, progressForm);
-    setMessage('Progress updated.');
-    setSelectedTask(null);
-    loadPortal();
+    setBusyKey('update');
+    try {
+      await api.post(`/tasks/${selectedTask._id}/updates`, progressForm);
+      setMessage('Progress updated.');
+      setSelectedTask(null);
+      await loadPortal();
+    } finally {
+      setBusyKey('');
+    }
   }
 
   async function handleSubmitForReview(task) {
-    await api.post(`/tasks/${task._id}/submit-review`, { submissionNotes: submitNotes || 'Ready for verification' });
-    setMessage(`Task ${task.taskCode} submitted for reviewer verification.`);
-    setSubmitNotes('');
-    loadPortal();
+    setBusyKey(`submit-${task._id}`);
+    try {
+      await api.post(`/tasks/${task._id}/submit-review`, { submissionNotes: submitNotes || 'Ready for verification' });
+      setMessage(`Task ${task.taskCode} submitted for reviewer verification.`);
+      setSubmitNotes('');
+      await loadPortal();
+    } finally {
+      setBusyKey('');
+    }
   }
 
   if (!portal) return <div className="card">Loading your task portal...</div>;
@@ -109,8 +120,12 @@ export default function EmployeeDashboard() {
                           Update
                         </button>
                         {t.status !== 'SUBMITTED_FOR_REVIEW' && (
-                          <button className="btn btn-primary btn-sm" onClick={() => handleSubmitForReview(t)}>
-                            Submit Review
+                          <button
+                            className="btn btn-primary btn-sm"
+                            disabled={busyKey === `submit-${t._id}`}
+                            onClick={() => handleSubmitForReview(t)}
+                          >
+                            {busyKey === `submit-${t._id}` ? <><span className="spinner" /> Submitting...</> : 'Submit Review'}
                           </button>
                         )}
                       </>
@@ -204,7 +219,9 @@ export default function EmployeeDashboard() {
                   onChange={(e) => setProgressForm({ ...progressForm, blockers: e.target.value })}
                 />
               </div>
-              <button className="btn btn-primary" type="submit">Save Update</button>
+              <button className="btn btn-primary" type="submit" disabled={busyKey === 'update'}>
+                {busyKey === 'update' ? <><span className="spinner" /> Saving...</> : 'Save Update'}
+              </button>
             </form>
           </div>
         </div>

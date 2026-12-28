@@ -10,6 +10,7 @@ export default function TasksView() {
   const [departments, setDepartments] = useState([]);
   const [filters, setFilters] = useState({ pdcaStage: '', eisenhowerQuadrant: '', status: '' });
   const [showCreate, setShowCreate] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState({
     title: '',
@@ -43,9 +44,14 @@ export default function TasksView() {
 
   async function handleCreate(e) {
     e.preventDefault();
-    await api.post('/tasks', form);
-    setShowCreate(false);
-    load();
+    setSubmitting(true);
+    try {
+      await api.post('/tasks', form);
+      setShowCreate(false);
+      await load();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function openDetail(taskId) {
@@ -191,7 +197,9 @@ export default function TasksView() {
                   <input type="date" className="form-control" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} required />
                 </div>
               </div>
-              <button className="btn btn-primary" type="submit">Create Task</button>
+              <button className="btn btn-primary" type="submit" disabled={submitting}>
+                {submitting ? <><span className="spinner" /> Creating...</> : 'Create Task'}
+              </button>
             </form>
           </div>
         </div>

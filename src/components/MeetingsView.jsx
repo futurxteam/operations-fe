@@ -152,6 +152,7 @@ export default function MeetingsView() {
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
 
   async function load() {
@@ -200,28 +201,33 @@ export default function MeetingsView() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (editingId) {
-      await api.put(`/meetings/${editingId}`, {
-        title: form.title,
-        meetingType: form.meetingType,
-        date: form.date,
-        startTime: form.startTime,
-        endTime: form.endTime,
-        durationMinutes: form.durationMinutes,
-        status: form.status,
-        departmentIds: form.departmentIds,
-        participantIds: form.participantIds,
-        description: form.description,
-      });
-    } else {
-      await api.post('/meetings', {
-        ...form,
-        recurrence: form.isRecurring ? { frequency: form.frequency, interval: 1 } : null,
-      });
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        await api.put(`/meetings/${editingId}`, {
+          title: form.title,
+          meetingType: form.meetingType,
+          date: form.date,
+          startTime: form.startTime,
+          endTime: form.endTime,
+          durationMinutes: form.durationMinutes,
+          status: form.status,
+          departmentIds: form.departmentIds,
+          participantIds: form.participantIds,
+          description: form.description,
+        });
+      } else {
+        await api.post('/meetings', {
+          ...form,
+          recurrence: form.isRecurring ? { frequency: form.frequency, interval: 1 } : null,
+        });
+      }
+      setShowModal(false);
+      setEditingId(null);
+      await load();
+    } finally {
+      setSubmitting(false);
     }
-    setShowModal(false);
-    setEditingId(null);
-    load();
   }
 
   const userOptions = users.map((u) => ({
@@ -375,8 +381,8 @@ export default function MeetingsView() {
                 <textarea className="form-control" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
 
-              <button className="btn btn-primary" type="submit">
-                {editingId ? 'Save Changes' : 'Create Meeting'}
+              <button className="btn btn-primary" type="submit" disabled={submitting}>
+                {submitting ? <><span className="spinner" /> Saving...</> : editingId ? 'Save Changes' : 'Create Meeting'}
               </button>
             </form>
           </div>
