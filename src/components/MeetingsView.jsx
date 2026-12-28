@@ -1,28 +1,158 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ChevronDown, Edit2 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from './Badges';
+
+function MultiSelectDropdown({ label, options, selectedIds, onChange, placeholder = 'Select...' }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const filtered = options.filter((o) =>
+    o.label.toLowerCase().includes(query.trim().toLowerCase())
+  );
+
+  function toggle(id) {
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((x) => x !== id));
+    } else {
+      onChange([...selectedIds, id]);
+    }
+  }
+
+  const selectedLabels = options.filter((o) => selectedIds.includes(o.id)).map((o) => o.label);
+  const summary =
+    selectedLabels.length === 0
+      ? placeholder
+      : selectedLabels.length <= 2
+      ? selectedLabels.join(', ')
+      : `${selectedLabels.length} selected`;
+
+  return (
+    <div className="form-group" ref={wrapRef} style={{ position: 'relative' }}>
+      <label>{label}</label>
+      <button
+        type="button"
+        className="form-control"
+        onClick={() => setOpen((p) => !p)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          textAlign: 'left',
+          cursor: 'pointer',
+          background: '#fff',
+        }}
+      >
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: selectedLabels.length ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+          {summary}
+        </span>
+        <ChevronDown size={16} />
+      </button>
+
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '100%',
+            left: 0,
+            right: 0,
+            marginTop: 4,
+            background: '#fff',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            boxShadow: 'var(--shadow-md)',
+            zIndex: 60,
+            padding: 8,
+          }}
+        >
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Search..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ marginBottom: 6, padding: '6px 10px', fontSize: '0.84rem' }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: '0.78rem' }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange(options.map((o) => o.id))}>
+              Select All
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange([])}>
+              Clear
+            </button>
+          </div>
+          <div style={{ maxHeight: 180, overflowY: 'auto' }}>
+            {filtered.length === 0 ? (
+              <div style={{ padding: 8, fontSize: '0.82rem', color: 'var(--text-muted)' }}>No matches</div>
+            ) : (
+              filtered.map((opt) => (
+                <label
+                  key={opt.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: '0.85rem',
+                    fontWeight: 500,
+                    marginBottom: 2,
+                    background: selectedIds.includes(opt.id) ? 'var(--primary-soft)' : 'transparent',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(opt.id)}
+                    onChange={() => toggle(opt.id)}
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const EMPTY_FORM = {
+  title: '',
+  meetingType: 'WEEKLY_PDCA',
+  date: new Date().toISOString().slice(0, 10),
+  startTime: '10:00',
+  endTime: '11:30',
+  durationMinutes: 90,
+  isRecurring: true,
+  frequency: 'WEEKLY',
+  status: 'SCHEDULED',
+  departmentIds: [],
+  participantIds: [],
+  description: '',
+};
 
 export default function MeetingsView() {
   const { hasPermission } = useAuth();
   const [meetings, setMeetings] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [users, setUsers] = useState([]);
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({
-    title: '',
-    meetingType: 'WEEKLY_PDCA',
-    date: new Date().toISOString().slice(0, 10),
-    startTime: '10:00',
-    endTime: '11:30',
-    durationMinutes: 90,
-    isRecurring: true,
-    frequency: 'WEEKLY',
-    departmentIds: [],
-    participantIds: [],
-    description: '',
-  });
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
 
   async function load() {
     const [mRes, dRes, uRes] = await Promise.all([
@@ -39,15 +169,72 @@ export default function MeetingsView() {
     load();
   }, []);
 
-  async function handleCreate(e) {
-    e.preventDefault();
-    await api.post('/meetings', {
-      ...form,
-      recurrence: form.isRecurring ? { frequency: form.frequency, interval: 1 } : null,
+  function openCreate() {
+    setEditingId(null);
+    setForm({ ...EMPTY_FORM, date: new Date().toISOString().slice(0, 10) });
+    setShowModal(true);
+  }
+
+  async function openEdit(meeting) {
+    const res = await api.get(`/meetings/${meeting._id}`);
+    const m = res.meeting || meeting;
+    const pIds = (res.participants || []).map((p) => p.userId?._id || p.userId).filter(Boolean);
+    const dIds = (m.departmentIds || []).map((d) => d._id || d).filter(Boolean);
+    setEditingId(m._id);
+    setForm({
+      title: m.title || '',
+      meetingType: m.meetingType || 'WEEKLY_PDCA',
+      date: m.date ? new Date(m.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+      startTime: m.startTime || '10:00',
+      endTime: m.endTime || '11:30',
+      durationMinutes: m.durationMinutes || 90,
+      isRecurring: Boolean(m.isRecurring),
+      frequency: m.recurrenceConfigId?.frequency || 'WEEKLY',
+      status: m.status || 'SCHEDULED',
+      departmentIds: dIds,
+      participantIds: pIds,
+      description: m.description || '',
     });
-    setShowCreate(false);
+    setShowModal(true);
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (editingId) {
+      await api.put(`/meetings/${editingId}`, {
+        title: form.title,
+        meetingType: form.meetingType,
+        date: form.date,
+        startTime: form.startTime,
+        endTime: form.endTime,
+        durationMinutes: form.durationMinutes,
+        status: form.status,
+        departmentIds: form.departmentIds,
+        participantIds: form.participantIds,
+        description: form.description,
+      });
+    } else {
+      await api.post('/meetings', {
+        ...form,
+        recurrence: form.isRecurring ? { frequency: form.frequency, interval: 1 } : null,
+      });
+    }
+    setShowModal(false);
+    setEditingId(null);
     load();
   }
+
+  const userOptions = users.map((u) => ({
+    id: u._id,
+    label: `${u.name}${u.designation ? ` (${u.designation})` : ''}`,
+  }));
+
+  const deptOptions = departments.map((d) => ({
+    id: d._id,
+    label: `${d.name} (${d.code})`,
+  }));
+
+  const canEdit = hasPermission('meeting.update');
 
   return (
     <div>
@@ -57,7 +244,7 @@ export default function MeetingsView() {
           <p>Schedule recurring PDCA reviews, manage agendas, record minutes, and extract action plans</p>
         </div>
         {hasPermission('meeting.create') && (
-          <button className="btn btn-primary" onClick={() => setShowCreate(true)}>+ Schedule Meeting</button>
+          <button className="btn btn-primary" onClick={openCreate}>+ Schedule Meeting</button>
         )}
       </div>
 
@@ -73,6 +260,7 @@ export default function MeetingsView() {
                 <th>Provider</th>
                 <th>Owner</th>
                 <th>Status</th>
+                {canEdit && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -89,6 +277,13 @@ export default function MeetingsView() {
                   <td><span className="badge badge-slate">{m.meetingProvider}</span></td>
                   <td>{m.ownerId?.name}</td>
                   <td><StatusBadge status={m.status} /></td>
+                  {canEdit && (
+                    <td>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(m)}>
+                        <Edit2 size={13} /> Edit
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -96,14 +291,14 @@ export default function MeetingsView() {
         </div>
       </div>
 
-      {showCreate && (
+      {showModal && (
         <div className="modal-backdrop">
           <div className="modal-card">
             <div className="modal-header">
-              <h3>Schedule New Meeting</h3>
-              <button className="btn btn-secondary btn-sm" onClick={() => setShowCreate(false)}>Close</button>
+              <h3>{editingId ? 'Edit Meeting' : 'Schedule New Meeting'}</h3>
+              <button className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>Close</button>
             </div>
-            <form onSubmit={handleCreate}>
+            <form onSubmit={handleSubmit}>
               <div className="form-group">
                 <label>Meeting Title</label>
                 <input className="form-control" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
@@ -134,50 +329,55 @@ export default function MeetingsView() {
                   <input type="time" className="form-control" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
                 </div>
               </div>
+
+              {editingId ? (
+                <div className="form-group">
+                  <label>Status</label>
+                  <select className="form-control" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                    <option value="SCHEDULED">SCHEDULED</option>
+                    <option value="IN_PROGRESS">IN PROGRESS</option>
+                    <option value="COMPLETED">COMPLETED</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="form-group">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={form.isRecurring}
+                      onChange={(e) => setForm({ ...form, isRecurring: e.target.checked })}
+                      style={{ marginRight: 8 }}
+                    />
+                    Recurring Meeting ({form.frequency})
+                  </label>
+                </div>
+              )}
+
+              <MultiSelectDropdown
+                label="Participants (Members)"
+                options={userOptions}
+                selectedIds={form.participantIds}
+                onChange={(ids) => setForm({ ...form, participantIds: ids })}
+                placeholder="Select meeting participants..."
+              />
+
+              <MultiSelectDropdown
+                label="Departments"
+                options={deptOptions}
+                selectedIds={form.departmentIds}
+                onChange={(ids) => setForm({ ...form, departmentIds: ids })}
+                placeholder="Select departments..."
+              />
+
               <div className="form-group">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={form.isRecurring}
-                    onChange={(e) => setForm({ ...form, isRecurring: e.target.checked })}
-                    style={{ marginRight: 8 }}
-                  />
-                  Recurring Meeting ({form.frequency})
-                </label>
+                <label>Description</label>
+                <textarea className="form-control" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
-              <div className="form-group">
-                <label>Participants (hold Ctrl/Cmd for multiple)</label>
-                <select
-                  multiple
-                  className="form-control"
-                  style={{ height: 100 }}
-                  value={form.participantIds}
-                  onChange={(e) =>
-                    setForm({ ...form, participantIds: Array.from(e.target.selectedOptions, (o) => o.value) })
-                  }
-                >
-                  {users.map((u) => (
-                    <option key={u._id} value={u._id}>{u.name} ({u.designation})</option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Departments</label>
-                <select
-                  multiple
-                  className="form-control"
-                  style={{ height: 80 }}
-                  value={form.departmentIds}
-                  onChange={(e) =>
-                    setForm({ ...form, departmentIds: Array.from(e.target.selectedOptions, (o) => o.value) })
-                  }
-                >
-                  {departments.map((d) => (
-                    <option key={d._id} value={d._id}>{d.name}</option>
-                  ))}
-                </select>
-              </div>
-              <button className="btn btn-primary" type="submit">Create Meeting</button>
+
+              <button className="btn btn-primary" type="submit">
+                {editingId ? 'Save Changes' : 'Create Meeting'}
+              </button>
             </form>
           </div>
         </div>
