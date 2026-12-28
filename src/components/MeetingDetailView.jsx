@@ -24,6 +24,7 @@ export default function MeetingDetailView() {
   const [actionTask, setActionTask] = useState({
     title: '',
     primaryOwnerId: '',
+    reviewerId: '',
     deadline: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
     pdcaStage: 'DO',
     eisenhowerQuadrant: 'Q1',
@@ -409,6 +410,15 @@ export default function MeetingDetailView() {
                 <label>Primary Owner</label>
                 <select className="form-control" value={actionTask.primaryOwnerId} onChange={(e) => setActionTask({ ...actionTask, primaryOwnerId: e.target.value })} required>
                   <option value="">Select owner...</option>
+                  {users.map((u) => (
+                    <option key={u._id} value={u._id}>{u.name} ({u.designation})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Reviewer (Who Verifies Completion)</label>
+                <select className="form-control" value={actionTask.reviewerId} onChange={(e) => setActionTask({ ...actionTask, reviewerId: e.target.value })}>
+                  <option value="">Default (Creator)</option>
                   {users.map((u) => (
                     <option key={u._id} value={u._id}>{u.name} ({u.designation})</option>
                   ))}
