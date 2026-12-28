@@ -51,7 +51,7 @@ export default function AppLayout() {
         <div className="sidebar-header">
           <img src="/logo-white.png" alt="Futureace" style={{ height: 28, objectFit: 'contain', marginBottom: 6 }} />
           <div className="sidebar-logo">PDCA</div>
-          <div className="sidebar-sub">Organizational Intelligence</div>
+          <div className="sidebar-sub">Operations Management</div>
         </div>
 
         <nav className="sidebar-nav">
