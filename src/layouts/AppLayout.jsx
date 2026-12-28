@@ -49,8 +49,9 @@ export default function AppLayout() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-header">
-          <div className="sidebar-logo">Weekly PDCA</div>
-          <div className="sidebar-sub">Organizational Intelligence (Phase 1)</div>
+          <img src="/logo-white.png" alt="Futureace" style={{ height: 28, objectFit: 'contain', marginBottom: 6 }} />
+          <div className="sidebar-logo">PDCA</div>
+          <div className="sidebar-sub">Organizational Intelligence</div>
         </div>
 
         <nav className="sidebar-nav">

@@ -64,8 +64,9 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <h1>Weekly PDCA Platform</h1>
-          <p>AI-Ready Organizational Meeting & Task Intelligence</p>
+          <img src="/logo.png" alt="Futureace" style={{ height: 42, objectFit: 'contain', marginBottom: 10 }} />
+          <h1>PDCA</h1>
+          <p>Organizational Meeting &amp; Task Intelligence</p>
         </div>
 
         <div className="tabs" style={{ justifyContent: 'center' }}>
