@@ -1,21 +1,31 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import PaginationBar from './PaginationBar';
 
 export default function DepartmentsView() {
   const [departments, setDepartments] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(30);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [users, setUsers] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ name: '', code: '', description: '', headUserId: '' });
 
-  async function load() {
-    const [dRes, uRes] = await Promise.all([api.get('/departments'), api.get('/users?limit=100')]);
+  async function load(nextPage = page, nextLimit = limit) {
+    const [dRes, uRes] = await Promise.all([
+      api.get(`/departments?page=${nextPage}&limit=${nextLimit}`),
+      api.get('/users?limit=100'),
+    ]);
     setDepartments(dRes.departments || []);
+    setTotal(dRes.total || 0);
+    setTotalPages(dRes.totalPages || 1);
     setUsers(uRes.users || []);
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    load(page, limit);
+  }, [page, limit]);
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -51,16 +61,30 @@ export default function DepartmentsView() {
                 </tr>
               </thead>
               <tbody>
-                {departments.map((d) => (
-                  <tr key={d._id}>
-                    <td><strong>{d.code}</strong></td>
-                    <td>{d.name}</td>
-                    <td>{d.headUserId?.name || 'Unassigned'}</td>
+                {departments.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="table-empty">No departments created yet.</td>
                   </tr>
-                ))}
+                ) : (
+                  departments.map((d) => (
+                    <tr key={d._id}>
+                      <td><strong>{d.code}</strong></td>
+                      <td>{d.name}</td>
+                      <td>{d.headUserId?.name || 'Unassigned'}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            page={page}
+            limit={limit}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onLimitChange={(n) => { setLimit(n); setPage(1); }}
+          />
         </div>
 
         <div className="card">

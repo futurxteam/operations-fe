@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { StatusBadge } from './Badges';
+import PaginationBar from './PaginationBar';
 
 export default function HandoverView() {
   const [users, setUsers] = useState([]);
   const [handovers, setHandovers] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(30);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [fromUserId, setFromUserId] = useState('');
   const [toUserId, setToUserId] = useState('');
   const [preview, setPreview] = useState(null);
@@ -13,15 +18,20 @@ export default function HandoverView() {
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
 
-  async function load() {
-    const [uRes, hRes] = await Promise.all([api.get('/users?limit=100'), api.get('/handovers')]);
+  async function load(nextPage = page, nextLimit = limit) {
+    const [uRes, hRes] = await Promise.all([
+      api.get('/users?limit=100'),
+      api.get(`/handovers?page=${nextPage}&limit=${nextLimit}`),
+    ]);
     setUsers(uRes.users || []);
     setHandovers(hRes.handovers || []);
+    setTotal(hRes.total || 0);
+    setTotalPages(hRes.totalPages || 1);
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    load(page, limit);
+  }, [page, limit]);
 
   async function loadPreview(uid) {
     setFromUserId(uid);
@@ -142,18 +152,32 @@ export default function HandoverView() {
               </tr>
             </thead>
             <tbody>
-              {handovers.map((h) => (
-                <tr key={h._id}>
-                  <td>{h.fromUserId?.name}</td>
-                  <td>{h.toUserId?.name}</td>
-                  <td>{h.reassignedTaskIds?.length || 0}</td>
-                  <td>{h.reason}</td>
-                  <td>{new Date(h.createdAt).toLocaleString()}</td>
+              {handovers.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="table-empty">No handover records yet.</td>
                 </tr>
-              ))}
+              ) : (
+                handovers.map((h) => (
+                  <tr key={h._id}>
+                    <td>{h.fromUserId?.name}</td>
+                    <td>{h.toUserId?.name}</td>
+                    <td>{h.reassignedTaskIds?.length || 0}</td>
+                    <td>{h.reason}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(h.createdAt).toLocaleString()}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onLimitChange={(n) => { setLimit(n); setPage(1); }}
+        />
       </div>
     </div>
   );

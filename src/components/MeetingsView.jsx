@@ -4,6 +4,7 @@ import { ChevronDown, Edit2 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from './Badges';
+import PaginationBar from './PaginationBar';
 
 function MultiSelectDropdown({ label, options, selectedIds, onChange, placeholder = 'Select...' }) {
   const [open, setOpen] = useState(false);
@@ -148,6 +149,10 @@ const EMPTY_FORM = {
 export default function MeetingsView() {
   const { hasPermission } = useAuth();
   const [meetings, setMeetings] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(30);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [departments, setDepartments] = useState([]);
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
@@ -155,20 +160,22 @@ export default function MeetingsView() {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
 
-  async function load() {
+  async function load(nextPage = page, nextLimit = limit) {
     const [mRes, dRes, uRes] = await Promise.all([
-      api.get('/meetings?limit=50'),
-      api.get('/departments'),
+      api.get(`/meetings?page=${nextPage}&limit=${nextLimit}`),
+      api.get('/departments?limit=100'),
       api.get('/users?limit=100'),
     ]);
     setMeetings(mRes.meetings || []);
+    setTotal(mRes.total || 0);
+    setTotalPages(mRes.totalPages || 1);
     setDepartments(dRes.departments || []);
     setUsers(uRes.users || []);
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    load(page, limit);
+  }, [page, limit]);
 
   function openCreate() {
     setEditingId(null);
@@ -270,31 +277,45 @@ export default function MeetingsView() {
               </tr>
             </thead>
             <tbody>
-              {meetings.map((m) => (
-                <tr key={m._id}>
-                  <td><strong>{m.meetingCode}</strong></td>
-                  <td>
-                    <Link to={`/meetings/${m._id}`} style={{ color: 'var(--primary)', fontWeight: 600 }}>
-                      {m.title}
-                    </Link>
-                  </td>
-                  <td>{m.meetingType.replace(/_/g, ' ')}</td>
-                  <td>{new Date(m.date).toLocaleDateString()} ({m.startTime}–{m.endTime})</td>
-                  <td><span className="badge badge-slate">{m.meetingProvider}</span></td>
-                  <td>{m.ownerId?.name}</td>
-                  <td><StatusBadge status={m.status} /></td>
-                  {canEdit && (
-                    <td>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(m)}>
-                        <Edit2 size={13} /> Edit
-                      </button>
-                    </td>
-                  )}
+              {meetings.length === 0 ? (
+                <tr>
+                  <td colSpan={canEdit ? 8 : 7} className="table-empty">No meetings scheduled yet.</td>
                 </tr>
-              ))}
+              ) : (
+                meetings.map((m) => (
+                  <tr key={m._id}>
+                    <td><strong>{m.meetingCode}</strong></td>
+                    <td>
+                      <Link to={`/meetings/${m._id}`} style={{ color: 'var(--primary)', fontWeight: 600 }}>
+                        {m.title}
+                      </Link>
+                    </td>
+                    <td>{m.meetingType.replace(/_/g, ' ')}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.date).toLocaleDateString()} ({m.startTime}–{m.endTime})</td>
+                    <td><span className="badge badge-slate">{m.meetingProvider}</span></td>
+                    <td>{m.ownerId?.name}</td>
+                    <td><StatusBadge status={m.status} /></td>
+                    {canEdit && (
+                      <td>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(m)}>
+                          <Edit2 size={13} /> Edit
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onLimitChange={(n) => { setLimit(n); setPage(1); }}
+        />
       </div>
 
       {showModal && (

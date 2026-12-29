@@ -6,8 +6,12 @@ export default function EmployeeDashboard() {
   const [portal, setPortal] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [progressForm, setProgressForm] = useState({ progressPercent: 0, status: 'IN_PROGRESS', comment: '', blockers: '' });
+
+  const [reviewModalTask, setReviewModalTask] = useState(null);
   const [submitNotes, setSubmitNotes] = useState('');
+  const [proofFiles, setProofFiles] = useState([]);
   const [message, setMessage] = useState('');
+  const [errMsg, setErrMsg] = useState('');
   const [busyKey, setBusyKey] = useState('');
 
   async function loadPortal() {
@@ -22,23 +26,53 @@ export default function EmployeeDashboard() {
   async function handleProgressUpdate(e) {
     e.preventDefault();
     setBusyKey('update');
+    setErrMsg('');
     try {
       await api.post(`/tasks/${selectedTask._id}/updates`, progressForm);
       setMessage('Progress updated.');
       setSelectedTask(null);
       await loadPortal();
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to update progress');
     } finally {
       setBusyKey('');
     }
   }
 
-  async function handleSubmitForReview(task) {
-    setBusyKey(`submit-${task._id}`);
+  async function handleSubmitForReview(e) {
+    e.preventDefault();
+    if (!reviewModalTask) return;
+    setErrMsg('');
+    if (reviewModalTask.requireProof && proofFiles.length === 0) {
+      setErrMsg('This task requires at least 1 proof file before submitting for review.');
+      return;
+    }
+
+    setBusyKey('submit-review');
     try {
-      await api.post(`/tasks/${task._id}/submit-review`, { submissionNotes: submitNotes || 'Ready for verification' });
-      setMessage(`Task ${task.taskCode} submitted for reviewer verification.`);
+      const evidenceAttachmentIds = [];
+      for (const file of proofFiles) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('entityType', 'TASK');
+        fd.append('entityId', reviewModalTask._id);
+        const uploadRes = await api.upload('/attachments', fd);
+        if (uploadRes.attachment?._id) {
+          evidenceAttachmentIds.push(uploadRes.attachment._id);
+        }
+      }
+
+      await api.post(`/tasks/${reviewModalTask._id}/submit-review`, {
+        submissionNotes: submitNotes || 'Ready for verification',
+        evidenceAttachmentIds,
+      });
+      setMessage(`Task ${reviewModalTask.taskCode} submitted for reviewer verification.`);
+      setReviewModalTask(null);
       setSubmitNotes('');
+      setProofFiles([]);
       await loadPortal();
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to submit for review');
     } finally {
       setBusyKey('');
     }
@@ -56,6 +90,7 @@ export default function EmployeeDashboard() {
       </div>
 
       {message && <div className="alert-success">{message}</div>}
+      {errMsg && <div className="alert-error">{errMsg}</div>}
 
       <div className="stats-grid">
         <div className="stat-card">
@@ -96,12 +131,17 @@ export default function EmployeeDashboard() {
               {(portal.assignedTasks || []).map((t) => (
                 <tr key={t._id}>
                   <td><strong>{t.taskCode}</strong></td>
-                  <td>{t.title}</td>
+                  <td>
+                    {t.title}
+                    {t.requireProof && (
+                      <span className="badge badge-amber" style={{ marginLeft: 6 }}>Proof Required</span>
+                    )}
+                  </td>
                   <td><PdcaBadge stage={t.pdcaStage} /></td>
                   <td><EisenhowerBadge quadrant={t.eisenhowerQuadrant} /></td>
                   <td><StatusBadge status={t.status} /></td>
                   <td>{t.progressPercent}%</td>
-                  <td>{new Date(t.deadline).toLocaleDateString()}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{new Date(t.deadline).toLocaleDateString()}</td>
                   <td style={{ display: 'flex', gap: 6 }}>
                     {t.status !== 'COMPLETED' && (
                       <>
@@ -122,10 +162,14 @@ export default function EmployeeDashboard() {
                         {t.status !== 'SUBMITTED_FOR_REVIEW' && (
                           <button
                             className="btn btn-primary btn-sm"
-                            disabled={busyKey === `submit-${t._id}`}
-                            onClick={() => handleSubmitForReview(t)}
+                            onClick={() => {
+                              setErrMsg('');
+                              setProofFiles([]);
+                              setSubmitNotes('');
+                              setReviewModalTask(t);
+                            }}
                           >
-                            {busyKey === `submit-${t._id}` ? <><span className="spinner" /> Submitting...</> : 'Submit Review'}
+                            Submit Review
                           </button>
                         )}
                       </>
@@ -221,6 +265,52 @@ export default function EmployeeDashboard() {
               </div>
               <button className="btn btn-primary" type="submit" disabled={busyKey === 'update'}>
                 {busyKey === 'update' ? <><span className="spinner" /> Saving...</> : 'Save Update'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {reviewModalTask && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <div className="modal-header">
+              <h3>Submit for Verification — {reviewModalTask.taskCode}</h3>
+              <button className="btn btn-secondary btn-sm" disabled={busyKey === 'submit-review'} onClick={() => setReviewModalTask(null)}>Close</button>
+            </div>
+            <form onSubmit={handleSubmitForReview}>
+              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: 12 }}>
+                {reviewModalTask.title}
+              </p>
+              <div className="form-group">
+                <label>Completion Notes</label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  placeholder="Describe what was completed..."
+                  value={submitNotes}
+                  onChange={(e) => setSubmitNotes(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label>
+                  Upload Proof / Evidence {reviewModalTask.requireProof ? '(Required by Admin)' : '(Optional)'}
+                </label>
+                <input
+                  type="file"
+                  multiple
+                  className="form-control"
+                  onChange={(e) => setProofFiles(Array.from(e.target.files || []))}
+                  required={Boolean(reviewModalTask.requireProof)}
+                />
+                {proofFiles.length > 0 && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--success)', marginTop: 6 }}>
+                    {proofFiles.length} file(s) selected: {proofFiles.map((f) => f.name).join(', ')}
+                  </div>
+                )}
+              </div>
+              <button className="btn btn-primary" type="submit" disabled={busyKey === 'submit-review'}>
+                {busyKey === 'submit-review' ? <><span className="spinner" /> Uploading &amp; Submitting...</> : 'Submit for Verification'}
               </button>
             </form>
           </div>

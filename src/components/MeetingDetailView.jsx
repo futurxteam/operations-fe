@@ -28,6 +28,7 @@ export default function MeetingDetailView() {
     deadline: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
     pdcaStage: 'DO',
     eisenhowerQuadrant: 'Q1',
+    requireProof: false,
   });
 
   async function loadAll() {
@@ -436,6 +437,17 @@ export default function MeetingDetailView() {
               <div className="form-group">
                 <label>Deadline</label>
                 <input type="date" className="form-control" value={actionTask.deadline} onChange={(e) => setActionTask({ ...actionTask, deadline: e.target.value })} required />
+              </div>
+              <div className="form-group">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={actionTask.requireProof}
+                    onChange={(e) => setActionTask({ ...actionTask, requireProof: e.target.checked })}
+                    style={{ marginRight: 8 }}
+                  />
+                  Require Proof File Upload on Submit (Mandatory)
+                </label>
               </div>
               <button className="btn btn-primary" type="submit" disabled={busyKey === 'generate-task'}>
                 {busyKey === 'generate-task' ? <><span className="spinner" /> Creating...</> : 'Create & Assign Task'}

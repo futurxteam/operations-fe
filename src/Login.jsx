@@ -42,7 +42,7 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <img src="/logo.png" alt="Futureace" style={{ height: 42, objectFit: 'contain', marginBottom: 10 }} />
+          <img src="/logo.png" alt="Futureace" style={{ height: 60, maxWidth: '100%', objectFit: 'contain', marginBottom: 12 }} />
           <h1>PDCA</h1>
           <p>Organizational Meeting &amp; Task Intelligence</p>
         </div>

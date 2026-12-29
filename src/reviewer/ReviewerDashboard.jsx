@@ -1,21 +1,28 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { PdcaBadge, EisenhowerBadge, StatusBadge } from '../components/Badges';
+import PaginationBar from '../components/PaginationBar';
 
 export default function ReviewerDashboard() {
   const [tasks, setTasks] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(30);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [comments, setComments] = useState({});
   const [msg, setMsg] = useState('');
   const [busyId, setBusyId] = useState('');
 
-  async function load() {
-    const res = await api.get('/tasks?status=SUBMITTED_FOR_REVIEW&limit=50');
+  async function load(nextPage = page, nextLimit = limit) {
+    const res = await api.get(`/tasks?status=SUBMITTED_FOR_REVIEW&includeAttachments=true&page=${nextPage}&limit=${nextLimit}`);
     setTasks(res.tasks || []);
+    setTotal(res.total || 0);
+    setTotalPages(res.totalPages || 1);
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    load(page, limit);
+  }, [page, limit]);
 
   async function handleReview(taskId, decision) {
     setBusyId(`${taskId}-${decision}`);
@@ -54,6 +61,7 @@ export default function ReviewerDashboard() {
                   <th>Task</th>
                   <th>Owner</th>
                   <th>PDCA / Priority</th>
+                  <th>Proof / Evidence</th>
                   <th>Status</th>
                   <th>Reviewer Comments</th>
                   <th>Decision</th>
@@ -68,6 +76,19 @@ export default function ReviewerDashboard() {
                     <td style={{ display: 'flex', gap: 6 }}>
                       <PdcaBadge stage={t.pdcaStage} />
                       <EisenhowerBadge quadrant={t.eisenhowerQuadrant} />
+                    </td>
+                    <td>
+                      {t.evidenceAttachments?.length > 0 ? (
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                          {t.evidenceAttachments.map((att) => (
+                            <a key={att._id} href={att.fileUrl} target="_blank" rel="noreferrer" className="badge badge-blue">
+                              {att.fileName}
+                            </a>
+                          ))}
+                        </div>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>None</span>
+                      )}
                     </td>
                     <td><StatusBadge status={t.status} /></td>
                     <td>
@@ -100,6 +121,14 @@ export default function ReviewerDashboard() {
             </table>
           </div>
         )}
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onLimitChange={(n) => { setLimit(n); setPage(1); }}
+        />
       </div>
     </div>
   );

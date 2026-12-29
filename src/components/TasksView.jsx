@@ -2,10 +2,15 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { PdcaBadge, EisenhowerBadge, StatusBadge } from './Badges';
+import PaginationBar from './PaginationBar';
 
 export default function TasksView() {
   const { hasPermission } = useAuth();
   const [tasks, setTasks] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(30);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [users, setUsers] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [filters, setFilters] = useState({ pdcaStage: '', eisenhowerQuadrant: '', status: '' });
@@ -22,25 +27,30 @@ export default function TasksView() {
     pdcaStage: 'DO',
     eisenhowerQuadrant: 'Q2',
     taskCategory: 'OPERATIONAL',
+    requireProof: false,
   });
 
-  async function load() {
-    const qs = new URLSearchParams(
-      Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v)))
-    ).toString();
+  async function load(nextPage = page, nextLimit = limit) {
+    const qs = new URLSearchParams({
+      page: String(nextPage),
+      limit: String(nextLimit),
+      ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
+    }).toString();
     const [tRes, uRes, dRes] = await Promise.all([
-      api.get(`/tasks?limit=50${qs ? `&${qs}` : ''}`),
+      api.get(`/tasks?${qs}`),
       api.get('/users?limit=100'),
-      api.get('/departments'),
+      api.get('/departments?limit=100'),
     ]);
     setTasks(tRes.tasks || []);
+    setTotal(tRes.total || 0);
+    setTotalPages(tRes.totalPages || 1);
     setUsers(uRes.users || []);
     setDepartments(dRes.departments || []);
   }
 
   useEffect(() => {
-    load();
-  }, [filters.pdcaStage, filters.eisenhowerQuadrant, filters.status]);
+    load(page, limit);
+  }, [page, limit, filters.pdcaStage, filters.eisenhowerQuadrant, filters.status]);
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -72,21 +82,21 @@ export default function TasksView() {
       </div>
 
       <div className="card filter-bar">
-        <select className="form-control filter-select" value={filters.pdcaStage} onChange={(e) => setFilters({ ...filters, pdcaStage: e.target.value })}>
+        <select className="form-control filter-select" value={filters.pdcaStage} onChange={(e) => { setPage(1); setFilters({ ...filters, pdcaStage: e.target.value }); }}>
           <option value="">All PDCA Stages</option>
           <option value="PLAN">PLAN</option>
           <option value="DO">DO</option>
           <option value="CHECK">CHECK</option>
           <option value="ACT">ACT</option>
         </select>
-        <select className="form-control filter-select" value={filters.eisenhowerQuadrant} onChange={(e) => setFilters({ ...filters, eisenhowerQuadrant: e.target.value })}>
+        <select className="form-control filter-select" value={filters.eisenhowerQuadrant} onChange={(e) => { setPage(1); setFilters({ ...filters, eisenhowerQuadrant: e.target.value }); }}>
           <option value="">All Quadrants</option>
           <option value="Q1">Q1 — Do First</option>
           <option value="Q2">Q2 — Schedule</option>
           <option value="Q3">Q3 — Delegate</option>
           <option value="Q4">Q4 — Eliminate</option>
         </select>
-        <select className="form-control filter-select" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+        <select className="form-control filter-select" value={filters.status} onChange={(e) => { setPage(1); setFilters({ ...filters, status: e.target.value }); }}>
           <option value="">All Statuses</option>
           <option value="NOT_STARTED">Not Started</option>
           <option value="IN_PROGRESS">In Progress</option>
@@ -114,22 +124,36 @@ export default function TasksView() {
               </tr>
             </thead>
             <tbody>
-              {tasks.map((t) => (
-                <tr key={t._id} style={{ cursor: 'pointer' }} onClick={() => openDetail(t._id)}>
-                  <td><strong>{t.taskCode}</strong></td>
-                  <td style={{ color: 'var(--primary)', fontWeight: 600 }}>{t.title}</td>
-                  <td>{t.primaryOwnerId?.name}</td>
-                  <td>{t.departmentId?.name || '—'}</td>
-                  <td><PdcaBadge stage={t.pdcaStage} /></td>
-                  <td><EisenhowerBadge quadrant={t.eisenhowerQuadrant} /></td>
-                  <td><StatusBadge status={t.status} /></td>
-                  <td>{t.progressPercent}%</td>
-                  <td>{new Date(t.deadline).toLocaleDateString()}</td>
+              {tasks.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="table-empty">No tasks match the selected filters.</td>
                 </tr>
-              ))}
+              ) : (
+                tasks.map((t) => (
+                  <tr key={t._id} style={{ cursor: 'pointer' }} onClick={() => openDetail(t._id)}>
+                    <td><strong>{t.taskCode}</strong></td>
+                    <td style={{ color: 'var(--primary)', fontWeight: 600 }}>{t.title}</td>
+                    <td>{t.primaryOwnerId?.name}</td>
+                    <td>{t.departmentId?.name || '—'}</td>
+                    <td><PdcaBadge stage={t.pdcaStage} /></td>
+                    <td><EisenhowerBadge quadrant={t.eisenhowerQuadrant} /></td>
+                    <td><StatusBadge status={t.status} /></td>
+                    <td>{t.progressPercent}%</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(t.deadline).toLocaleDateString()}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onLimitChange={(n) => { setLimit(n); setPage(1); }}
+        />
       </div>
 
       {showCreate && (
@@ -197,6 +221,17 @@ export default function TasksView() {
                   <input type="date" className="form-control" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} required />
                 </div>
               </div>
+              <div className="form-group">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={form.requireProof}
+                    onChange={(e) => setForm({ ...form, requireProof: e.target.checked })}
+                    style={{ marginRight: 8 }}
+                  />
+                  Require Proof File Upload on Submit (Mandatory)
+                </label>
+              </div>
               <button className="btn btn-primary" type="submit" disabled={submitting}>
                 {submitting ? <><span className="spinner" /> Creating...</> : 'Create Task'}
               </button>
@@ -213,11 +248,24 @@ export default function TasksView() {
               <button className="btn btn-secondary btn-sm" onClick={() => setDetail(null)}>Close</button>
             </div>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: 12 }}>{detail.task.description}</p>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
               <PdcaBadge stage={detail.task.pdcaStage} />
               <EisenhowerBadge quadrant={detail.task.eisenhowerQuadrant} />
               <StatusBadge status={detail.task.status} />
+              {detail.task.requireProof && <span className="badge badge-amber">Proof Required</span>}
             </div>
+            {detail.attachments?.length > 0 && (
+              <div style={{ marginBottom: 14 }}>
+                <h4 style={{ marginBottom: 6 }}>Uploaded Proof / Attachments</h4>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {detail.attachments.map((att) => (
+                    <a key={att._id} href={att.fileUrl} target="_blank" rel="noreferrer" className="badge badge-blue">
+                      {att.fileName}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
             <h4 style={{ marginBottom: 8 }}>Chronological Progress & Audit Updates</h4>
             {detail.updates.length === 0 ? (
               <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>No progress updates yet.</p>

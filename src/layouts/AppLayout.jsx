@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   X,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
@@ -57,7 +58,7 @@ export default function AppLayout() {
       <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="sidebar-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <img src="/logo-white.png" alt="Futureace" style={{ height: 28, objectFit: 'contain', marginBottom: 6 }} />
+            <img src="/logo-white.png" alt="Futureace" style={{ height: 44, maxWidth: '100%', objectFit: 'contain', marginBottom: 8 }} />
             <div className="sidebar-logo">PDCA</div>
             <div className="sidebar-sub">Organizational Intelligence</div>
           </div>
@@ -119,10 +120,14 @@ export default function AppLayout() {
             </NavLink>
           )}
           {(hasPermission('role.manage') || hasPermission('audit.view') || hasPermission('organization.manage')) && (
-            <NavLink to="/settings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/roles-audit" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <ShieldCheck size={17} /> Roles & Audit
             </NavLink>
           )}
+          <div className="nav-section-label">Account</div>
+          <NavLink to="/settings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <Settings size={17} /> Settings
+          </NavLink>
         </nav>
       </aside>
 
@@ -138,7 +143,7 @@ export default function AppLayout() {
               <Menu size={17} />
             </button>
             <span className="topbar-user-name">{user?.name}</span>
-            <span className="badge badge-blue">{user?.roles?.[0]?.name || user?.scope}</span>
+            <span className="badge badge-blue topbar-role-badge">{user?.roles?.[0]?.name || user?.scope}</span>
           </div>
 
           <div className="topbar-actions">
@@ -182,12 +187,13 @@ export default function AppLayout() {
 
             <button
               className="btn btn-secondary btn-sm"
+              aria-label="Logout"
               onClick={() => {
                 logout();
                 navigate('/login');
               }}
             >
-              <LogOut size={15} /> Logout
+              <LogOut size={15} /> <span className="logout-label">Logout</span>
             </button>
           </div>
         </header>

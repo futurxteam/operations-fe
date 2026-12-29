@@ -14,6 +14,7 @@ import DepartmentsView from './components/DepartmentsView';
 import HandoverView from './components/HandoverView';
 import ReportsView from './components/ReportsView';
 import SettingsAuditView from './components/SettingsAuditView';
+import SettingsView from './components/SettingsView';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -47,7 +48,8 @@ export default function App() {
             <Route path="departments" element={<DepartmentsView />} />
             <Route path="handover" element={<HandoverView />} />
             <Route path="reports" element={<ReportsView />} />
-            <Route path="settings" element={<SettingsAuditView />} />
+            <Route path="roles-audit" element={<SettingsAuditView />} />
+            <Route path="settings" element={<SettingsView />} />
           </Route>
         </Routes>
       </BrowserRouter>

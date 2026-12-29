@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import PaginationBar from './PaginationBar';
 
 export default function EmployeesView() {
   const [users, setUsers] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(30);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [departments, setDepartments] = useState([]);
   const [roles, setRoles] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
@@ -17,16 +22,22 @@ export default function EmployeesView() {
     roleIds: [],
   });
 
-  async function load() {
-    const [uRes, dRes, rRes] = await Promise.all([api.get('/users?limit=100'), api.get('/departments'), api.get('/roles')]);
+  async function load(nextPage = page, nextLimit = limit) {
+    const [uRes, dRes, rRes] = await Promise.all([
+      api.get(`/users?page=${nextPage}&limit=${nextLimit}`),
+      api.get('/departments?limit=100'),
+      api.get('/roles?limit=100'),
+    ]);
     setUsers(uRes.users || []);
+    setTotal(uRes.total || 0);
+    setTotalPages(uRes.totalPages || 1);
     setDepartments(dRes.departments || []);
     setRoles(rRes.roles || []);
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    load(page, limit);
+  }, [page, limit]);
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -66,20 +77,34 @@ export default function EmployeesView() {
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => (
-                <tr key={u._id}>
-                  <td><strong>{u.employeeId}</strong></td>
-                  <td>{u.name}</td>
-                  <td>{u.email}</td>
-                  <td>{u.designation}</td>
-                  <td>{u.departmentId?.name || '—'}</td>
-                  <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
-                  <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
+              {users.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="table-empty">No employees found.</td>
                 </tr>
-              ))}
+              ) : (
+                users.map((u) => (
+                  <tr key={u._id}>
+                    <td><strong>{u.employeeId}</strong></td>
+                    <td>{u.name}</td>
+                    <td>{u.email}</td>
+                    <td>{u.designation}</td>
+                    <td>{u.departmentId?.name || '—'}</td>
+                    <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
+                    <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={page}
+          limit={limit}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onLimitChange={(n) => { setLimit(n); setPage(1); }}
+        />
       </div>
 
       {showCreate && (
