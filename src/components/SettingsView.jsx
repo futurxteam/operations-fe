@@ -2,6 +2,19 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 
+const EMAIL_TRIGGER_LIST = [
+  { key: 'meetingScheduled', label: 'New Scheduled Meeting → Meeting Participants' },
+  { key: 'decisionCreated', label: 'New Decision Recorded → Meeting Participants & Decision Owner' },
+  { key: 'minutesApproved', label: 'Minutes Approved → Meeting Participants' },
+  { key: 'taskAssigned', label: 'Task Assigned / Reassigned → Owner & Collaborators' },
+  { key: 'deadlineReminders', label: 'Task Deadline Approaching & Overdue Reminders → Owner & Reviewer' },
+  { key: 'taskSubmitted', label: 'Task Submitted for Verification → Reviewer' },
+  { key: 'taskVerified', label: 'Task Approved / Rejected → Task Owner' },
+  { key: 'handoverCompleted', label: 'Employee Handover Completed → Receiving Employee' },
+];
+
+const DEFAULT_TRIGGERS = Object.fromEntries(EMAIL_TRIGGER_LIST.map((t) => [t.key, true]));
+
 export default function SettingsView() {
   const { user, hasPermission } = useAuth();
   const isAdmin = hasPermission('organization.manage');
@@ -13,14 +26,8 @@ export default function SettingsView() {
   const [savingPref, setSavingPref] = useState(false);
 
   const [emailForm, setEmailForm] = useState({
-    enabled: false,
-    host: '',
-    port: 587,
-    secure: false,
-    user: '',
-    pass: '',
-    fromName: 'Futureace PDCA',
-    fromEmail: '',
+    enabled: true,
+    triggers: DEFAULT_TRIGGERS,
   });
   const [testEmailTo, setTestEmailTo] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
@@ -49,14 +56,8 @@ export default function SettingsView() {
           const ec = res.organization?.settings?.emailConfig;
           if (ec) {
             setEmailForm({
-              enabled: Boolean(ec.enabled),
-              host: ec.host || '',
-              port: ec.port || 587,
-              secure: Boolean(ec.secure),
-              user: ec.user || '',
-              pass: ec.pass ? '********' : '',
-              fromName: ec.fromName || 'Futureace PDCA',
-              fromEmail: ec.fromEmail || '',
+              enabled: ec.enabled !== false,
+              triggers: { ...DEFAULT_TRIGGERS, ...(ec.triggers || {}) },
             });
           }
         })
@@ -115,7 +116,7 @@ export default function SettingsView() {
       await api.put('/organizations/current', {
         settings: { emailConfig: emailForm },
       });
-      setMsg('Email / SMTP configuration saved.');
+      setMsg('System email notification settings saved.');
     } catch (err) {
       setErrMsg(err.message || 'Failed to save email settings');
     } finally {
@@ -144,7 +145,7 @@ export default function SettingsView() {
           <h2>Settings</h2>
           <p>
             Account security for <strong>{user?.name}</strong> ({user?.email})
-            {isAdmin ? ' • Admin SMTP Email Configuration' : ''}
+            {isAdmin ? ' • System Email Controls' : ''}
           </p>
         </div>
       </div>
@@ -193,31 +194,29 @@ export default function SettingsView() {
         </div>
 
         <div className="card">
-          <h3 style={{ marginBottom: 12 }}>Notification Preferences</h3>
+          <h3 style={{ marginBottom: 12 }}>My Notification Preferences</h3>
           <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 14 }}>
-            Choose how you receive meeting schedules, new decisions, task assignments, deadline reminders, and verification updates.
+            Choose how you personally receive meeting schedules, new decisions, task assignments, deadline reminders, and verification updates.
           </p>
           <form onSubmit={handleSavePref}>
             <div className="form-group">
-              <label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={notifPref.inAppEnabled}
                   onChange={(e) => setNotifPref({ ...notifPref, inAppEnabled: e.target.checked })}
-                  style={{ marginRight: 8 }}
                 />
-                In-App Notifications (Bell Icon)
+                <span>In-App Notifications (Bell Icon)</span>
               </label>
             </div>
             <div className="form-group">
-              <label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={notifPref.emailEnabled}
                   onChange={(e) => setNotifPref({ ...notifPref, emailEnabled: e.target.checked })}
-                  style={{ marginRight: 8 }}
                 />
-                Email Notifications
+                <span>Email Notifications</span>
               </label>
             </div>
             <button className="btn btn-primary" type="submit" disabled={savingPref}>
@@ -231,68 +230,61 @@ export default function SettingsView() {
         <div className="grid-2">
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-              <h3>Email / SMTP Configuration (Admin)</h3>
+              <h3>System Email Controls (Admin)</h3>
               <span className={`badge ${emailForm.enabled ? 'badge-green' : 'badge-red'}`}>
                 {emailForm.enabled ? 'System Email: ENABLED' : 'System Email: DISABLED'}
               </span>
             </div>
             <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)', marginBottom: 14 }}>
-              Master switch &amp; SMTP settings for automated emails (new meetings, new decisions, task assignments, deadline reminders, and task verifications).
+              SMTP credentials are configured via server <code>.env</code>. Use the switches below to enable or disable system-wide emails and individual email types.
             </p>
             <form onSubmit={handleSaveEmail}>
-              <div className="form-group">
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <div className="form-group" style={{ paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700 }}>
                   <input
                     type="checkbox"
                     checked={emailForm.enabled}
                     onChange={(e) => setEmailForm({ ...emailForm, enabled: e.target.checked })}
                   />
-                  <span>Enable System-Wide Email Notifications</span>
+                  <span>Enable System-Wide Email Notifications (Master Switch)</span>
                 </label>
               </div>
-              <div className="grid-2">
-                <div className="form-group">
-                  <label>SMTP Host</label>
-                  <input className="form-control" placeholder="smtp.gmail.com" value={emailForm.host} onChange={(e) => setEmailForm({ ...emailForm, host: e.target.value })} />
+
+              <div style={{ marginBottom: 14 }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+                  Email Types (Uncheck to turn off):
                 </div>
-                <div className="form-group">
-                  <label>SMTP Port</label>
-                  <input type="number" className="form-control" value={emailForm.port} onChange={(e) => setEmailForm({ ...emailForm, port: Number(e.target.value) })} />
-                </div>
+                {EMAIL_TRIGGER_LIST.map((item) => (
+                  <label
+                    key={item.key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 0',
+                      fontSize: '0.85rem',
+                      cursor: emailForm.enabled ? 'pointer' : 'not-allowed',
+                      opacity: emailForm.enabled ? 1 : 0.55,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={!emailForm.enabled}
+                      checked={Boolean(emailForm.triggers?.[item.key])}
+                      onChange={(e) =>
+                        setEmailForm({
+                          ...emailForm,
+                          triggers: { ...emailForm.triggers, [item.key]: e.target.checked },
+                        })
+                      }
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
               </div>
-              <div className="grid-2">
-                <div className="form-group">
-                  <label>SMTP Username</label>
-                  <input className="form-control" placeholder="alerts@company.com" value={emailForm.user} onChange={(e) => setEmailForm({ ...emailForm, user: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label>SMTP Password / App Password</label>
-                  <input type="password" className="form-control" value={emailForm.pass} onChange={(e) => setEmailForm({ ...emailForm, pass: e.target.value })} />
-                </div>
-              </div>
-              <div className="grid-2">
-                <div className="form-group">
-                  <label>From Name</label>
-                  <input className="form-control" value={emailForm.fromName} onChange={(e) => setEmailForm({ ...emailForm, fromName: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label>From Email</label>
-                  <input type="email" className="form-control" placeholder="noreply@company.com" value={emailForm.fromEmail} onChange={(e) => setEmailForm({ ...emailForm, fromEmail: e.target.value })} />
-                </div>
-              </div>
-              <div className="form-group">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={emailForm.secure}
-                    onChange={(e) => setEmailForm({ ...emailForm, secure: e.target.checked })}
-                    style={{ marginRight: 8 }}
-                  />
-                  Use SSL/TLS (Port 465)
-                </label>
-              </div>
+
               <button className="btn btn-primary" type="submit" disabled={savingEmail}>
-                {savingEmail ? <><span className="spinner" /> Saving...</> : 'Save Email Config'}
+                {savingEmail ? <><span className="spinner" /> Saving...</> : 'Save Email Settings'}
               </button>
             </form>
           </div>
@@ -300,7 +292,7 @@ export default function SettingsView() {
           <div className="card">
             <h3 style={{ marginBottom: 12 }}>Send Test Email</h3>
             <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)', marginBottom: 14 }}>
-              Verify your saved SMTP settings by sending a test email. Leave blank to send to your own account email.
+              Test your server <code>.env</code> Gmail/SMTP configuration. Leave blank to send to your own account email.
             </p>
             <div className="form-group">
               <label>Recipient Email (Optional)</label>
@@ -315,19 +307,6 @@ export default function SettingsView() {
             <button type="button" className="btn btn-secondary" disabled={testingEmail} onClick={handleSendTestEmail}>
               {testingEmail ? <><span className="spinner" /> Sending...</> : 'Send Test Email'}
             </button>
-
-            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border)', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-              <strong>Active Email Triggers:</strong>
-              <ul style={{ paddingLeft: 18, marginTop: 6 }}>
-                <li>New Scheduled Meeting → Meeting Participants</li>
-                <li>New Decision Recorded → Meeting Participants &amp; Decision Owner</li>
-                <li>Minutes Approved → Meeting Participants</li>
-                <li>Task Assigned / Reassigned → Owner &amp; Collaborators</li>
-                <li>Task Deadline Approaching &amp; Overdue Reminders → Owner &amp; Reviewer</li>
-                <li>Task Submitted for Verification → Reviewer</li>
-                <li>Task Approved / Rejected → Task Owner</li>
-              </ul>
-            </div>
           </div>
         </div>
       )}
