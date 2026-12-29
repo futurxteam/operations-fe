@@ -136,6 +136,9 @@ export default function EmployeeDashboard() {
                     {t.requireProof && (
                       <span className="badge badge-amber" style={{ marginLeft: 6 }}>Proof Required</span>
                     )}
+                    {t.reviewPolicy === 'NO_REVIEW_SELF_SUBMIT' && (
+                      <span className="badge badge-green" style={{ marginLeft: 6 }}>Self-Complete</span>
+                    )}
                   </td>
                   <td><PdcaBadge stage={t.pdcaStage} /></td>
                   <td><EisenhowerBadge quadrant={t.eisenhowerQuadrant} /></td>
@@ -169,7 +172,7 @@ export default function EmployeeDashboard() {
                               setReviewModalTask(t);
                             }}
                           >
-                            Submit Review
+                            {t.reviewPolicy === 'NO_REVIEW_SELF_SUBMIT' ? 'Complete Task' : 'Submit Review'}
                           </button>
                         )}
                       </>

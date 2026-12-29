@@ -18,9 +18,13 @@ export default function EmployeesView() {
     email: '',
     password: '',
     designation: 'Employee',
+    employeeType: 'STAFF',
+    lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
     departmentId: '',
     roleIds: [],
   });
+  const [lmsStatus, setLmsStatus] = useState('');
+  const [checkingLms, setCheckingLms] = useState(false);
 
   async function load(nextPage = page, nextLimit = limit) {
     const [uRes, dRes, rRes] = await Promise.all([
@@ -39,13 +43,55 @@ export default function EmployeesView() {
     load(page, limit);
   }, [page, limit]);
 
+  async function handleCheckLms() {
+    if (!form.email) {
+      setLmsStatus('Enter faculty email first.');
+      return;
+    }
+    setCheckingLms(true);
+    setLmsStatus('');
+    try {
+      const res = await api.get(`/users/lms-faculty-lookup?email=${encodeURIComponent(form.email)}`);
+      if (res.found && res.faculty) {
+        setForm((prev) => ({
+          ...prev,
+          name: prev.name || res.faculty.name,
+          lmsLink: {
+            linked: true,
+            lmsFacultyId: res.faculty.lmsFacultyId,
+            lmsEmail: res.faculty.email,
+            syncedAt: new Date().toISOString(),
+          },
+        }));
+        setLmsStatus(`Verified in LMS: ${res.faculty.name} (${res.faculty.lmsFacultyId})`);
+      } else {
+        setLmsStatus(res.message || 'No matching faculty found in LMS.');
+      }
+    } catch (err) {
+      setLmsStatus(err.message || 'LMS lookup failed');
+    } finally {
+      setCheckingLms(false);
+    }
+  }
+
   async function handleCreate(e) {
     e.preventDefault();
     setSubmitting(true);
     try {
       await api.post('/users', form);
       setShowCreate(false);
-      setForm({ employeeId: '', name: '', email: '', password: '', designation: 'Employee', departmentId: '', roleIds: [] });
+      setForm({
+        employeeId: '',
+        name: '',
+        email: '',
+        password: '',
+        designation: 'Employee',
+        employeeType: 'STAFF',
+        lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
+        departmentId: '',
+        roleIds: [],
+      });
+      setLmsStatus('');
       await load();
     } finally {
       setSubmitting(false);
@@ -71,6 +117,7 @@ export default function EmployeesView() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Designation</th>
+                <th>Type / LMS</th>
                 <th>Department</th>
                 <th>Roles</th>
                 <th>Status</th>
@@ -88,6 +135,14 @@ export default function EmployeesView() {
                     <td>{u.name}</td>
                     <td>{u.email}</td>
                     <td>{u.designation}</td>
+                    <td>
+                      <span className={`badge ${u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
+                        {u.employeeType || 'STAFF'}
+                      </span>
+                      {u.lmsLink?.linked && (
+                        <span className="badge badge-green" style={{ marginLeft: 4 }}>LMS Linked</span>
+                      )}
+                    </td>
                     <td>{u.departmentId?.name || '—'}</td>
                     <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
                     <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
@@ -148,17 +203,37 @@ export default function EmployeesView() {
                   </select>
                 </div>
               </div>
-              <div className="form-group">
-                <label>Role</label>
-                <select
-                  className="form-control"
-                  value={form.roleIds[0] || ''}
-                  onChange={(e) => setForm({ ...form, roleIds: e.target.value ? [e.target.value] : [] })}
-                >
-                  <option value="">Select role...</option>
-                  {roles.map((r) => <option key={r._id} value={r._id}>{r.name} ({r.scope})</option>)}
-                </select>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Employee Type</label>
+                  <select className="form-control" value={form.employeeType} onChange={(e) => setForm({ ...form, employeeType: e.target.value })}>
+                    <option value="STAFF">Staff</option>
+                    <option value="FACULTY">Faculty (LMS Linked)</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Role</label>
+                  <select
+                    className="form-control"
+                    value={form.roleIds[0] || ''}
+                    onChange={(e) => setForm({ ...form, roleIds: e.target.value ? [e.target.value] : [] })}
+                  >
+                    <option value="">Select role...</option>
+                    {roles.map((r) => <option key={r._id} value={r._id}>{r.name} ({r.scope})</option>)}
+                  </select>
+                </div>
               </div>
+              {form.employeeType === 'FACULTY' && (
+                <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>LMS Faculty Verification</span>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={checkingLms} onClick={handleCheckLms}>
+                      {checkingLms ? <><span className="spinner" /> Checking LMS...</> : 'Verify & Link with LMS'}
+                    </button>
+                  </div>
+                  {lmsStatus && <div style={{ fontSize: '0.8rem', marginTop: 6, color: form.lmsLink?.linked ? 'var(--success)' : 'var(--text-muted)' }}>{lmsStatus}</div>}
+                </div>
+              )}
               <button className="btn btn-primary" type="submit" disabled={submitting}>
                 {submitting ? <><span className="spinner" /> Creating...</> : 'Create Employee'}
               </button>

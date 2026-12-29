@@ -134,6 +134,9 @@ function MultiSelectDropdown({ label, options, selectedIds, onChange, placeholde
 const EMPTY_FORM = {
   title: '',
   meetingType: 'WEEKLY_PDCA',
+  meetingLevel: 'DEPARTMENT_LEVEL',
+  taskReviewPolicy: 'MEETING_OWNER',
+  defaultReviewerId: '',
   date: new Date().toISOString().slice(0, 10),
   startTime: '10:00',
   endTime: '11:30',
@@ -147,7 +150,8 @@ const EMPTY_FORM = {
 };
 
 export default function MeetingsView() {
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const isOrgAdmin = user?.isSystemAdmin || user?.scope === 'ORG';
   const [meetings, setMeetings] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(30);
@@ -192,6 +196,9 @@ export default function MeetingsView() {
     setForm({
       title: m.title || '',
       meetingType: m.meetingType || 'WEEKLY_PDCA',
+      meetingLevel: m.meetingLevel || 'DEPARTMENT_LEVEL',
+      taskReviewPolicy: m.taskReviewPolicy || 'MEETING_OWNER',
+      defaultReviewerId: m.defaultReviewerId?._id || m.defaultReviewerId || '',
       date: m.date ? new Date(m.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
       startTime: m.startTime || '10:00',
       endTime: m.endTime || '11:30',
@@ -214,6 +221,9 @@ export default function MeetingsView() {
         await api.put(`/meetings/${editingId}`, {
           title: form.title,
           meetingType: form.meetingType,
+          meetingLevel: form.meetingLevel,
+          taskReviewPolicy: form.taskReviewPolicy,
+          defaultReviewerId: form.taskReviewPolicy === 'ASSIGN_REVIEWER' ? form.defaultReviewerId || null : null,
           date: form.date,
           startTime: form.startTime,
           endTime: form.endTime,
@@ -289,6 +299,9 @@ export default function MeetingsView() {
                       <Link to={`/meetings/${m._id}`} style={{ color: 'var(--primary)', fontWeight: 600 }}>
                         {m.title}
                       </Link>
+                      {m.meetingLevel === 'DIRECTORS_MEETING' && (
+                        <span className="badge badge-purple" style={{ marginLeft: 6 }}>Directors Meeting</span>
+                      )}
                     </td>
                     <td>{m.meetingType.replace(/_/g, ' ')}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.date).toLocaleDateString()} ({m.startTime}–{m.endTime})</td>
@@ -346,6 +359,35 @@ export default function MeetingsView() {
                   <input type="date" className="form-control" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
                 </div>
               </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Meeting Level</label>
+                  <select className="form-control" value={form.meetingLevel} onChange={(e) => setForm({ ...form, meetingLevel: e.target.value })}>
+                    <option value="DEPARTMENT_LEVEL">Department Level</option>
+                    <option value="ORG_WIDE">Organization Wide</option>
+                    {isOrgAdmin && <option value="DIRECTORS_MEETING">Directors Meeting (Admins Only)</option>}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Task Review Policy</label>
+                  <select className="form-control" value={form.taskReviewPolicy} onChange={(e) => setForm({ ...form, taskReviewPolicy: e.target.value })}>
+                    <option value="MEETING_OWNER">Meeting Owner Reviews</option>
+                    <option value="NO_REVIEW_SELF_SUBMIT">No Review (Self-Submit Completes)</option>
+                    <option value="ASSIGN_REVIEWER">Assign Default Reviewer</option>
+                  </select>
+                </div>
+              </div>
+              {form.taskReviewPolicy === 'ASSIGN_REVIEWER' && (
+                <div className="form-group">
+                  <label>Default Task Reviewer</label>
+                  <select className="form-control" value={form.defaultReviewerId} onChange={(e) => setForm({ ...form, defaultReviewerId: e.target.value })} required>
+                    <option value="">Select reviewer...</option>
+                    {users.map((u) => (
+                      <option key={u._id} value={u._id}>{u.name} ({u.designation})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid-2">
                 <div className="form-group">
                   <label>Start Time</label>

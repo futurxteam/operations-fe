@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppLayout from './layouts/AppLayout';
 import Login from './Login';
@@ -18,8 +18,12 @@ import SettingsView from './components/SettingsView';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading Weekly PDCA...</div>;
-  if (!user) return <Navigate to="/login" replace />;
+  const location = useLocation();
+  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading PDCA...</div>;
+  if (!user) {
+    const redirect = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/login?redirect=${redirect}`} replace />;
+  }
   return children;
 }
 

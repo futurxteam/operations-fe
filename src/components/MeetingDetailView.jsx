@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { EisenhowerBadge, PdcaBadge, StatusBadge } from './Badges';
 
 export default function MeetingDetailView() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const { hasPermission } = useAuth();
   const [data, setData] = useState(null);
   const [minutes, setMinutes] = useState([]);
   const [decisions, setDecisions] = useState([]);
   const [meetingTasks, setMeetingTasks] = useState([]);
   const [users, setUsers] = useState([]);
-  const [tab, setTab] = useState('agendas');
+  const [tab, setTab] = useState(searchParams.get('tab') || 'agendas');
+  const [editingAgenda, setEditingAgenda] = useState(null);
+  const [suggestForm, setSuggestForm] = useState({ title: '', pdcaStage: 'CHECK', priority: 'MEDIUM', expectedOutcome: '' });
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
   const [busyKey, setBusyKey] = useState('');
@@ -71,6 +74,56 @@ export default function MeetingDetailView() {
       await api.post('/agendas', { meetingId: id, ...agendaForm });
       setAgendaForm({ title: '', pdcaStage: 'CHECK', priority: 'HIGH', expectedOutcome: '' });
       setMsg('Agenda item added.');
+      await loadAll();
+    });
+  }
+
+  function submitSuggestion(e) {
+    e.preventDefault();
+    runAction('suggest-agenda', async () => {
+      await api.post('/agendas/suggest', { meetingId: id, ...suggestForm });
+      setSuggestForm({ title: '', pdcaStage: 'CHECK', priority: 'MEDIUM', expectedOutcome: '' });
+      setMsg('Agenda suggestion submitted and logged for Admin review.');
+      await loadAll();
+    });
+  }
+
+  function approveSuggestion(agendaId) {
+    runAction(`ap-ag-${agendaId}`, async () => {
+      await api.post(`/agendas/${agendaId}/approve-suggestion`);
+      setMsg('Suggested agenda approved into meeting agenda.');
+      await loadAll();
+    });
+  }
+
+  function rejectSuggestion(agendaId) {
+    runAction(`rj-ag-${agendaId}`, async () => {
+      await api.post(`/agendas/${agendaId}/reject-suggestion`);
+      setMsg('Suggested agenda rejected.');
+      await loadAll();
+    });
+  }
+
+  function saveEditedAgenda(e) {
+    e.preventDefault();
+    if (!editingAgenda) return;
+    runAction('edit-agenda', async () => {
+      await api.put(`/agendas/${editingAgenda._id}`, {
+        title: editingAgenda.title,
+        pdcaStage: editingAgenda.pdcaStage,
+        priority: editingAgenda.priority,
+        expectedOutcome: editingAgenda.expectedOutcome,
+      });
+      setEditingAgenda(null);
+      setMsg('Agenda item updated.');
+      await loadAll();
+    });
+  }
+
+  function deleteAgenda(agendaId) {
+    runAction(`del-ag-${agendaId}`, async () => {
+      await api.delete(`/agendas/${agendaId}`);
+      setMsg('Agenda item removed.');
       await loadAll();
     });
   }
@@ -150,29 +203,113 @@ export default function MeetingDetailView() {
             <h3 style={{ marginBottom: 12 }}>Agenda Items</h3>
             {agendas.map((a) => (
               <div key={a._id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <strong>#{a.order} {a.title}</strong>
-                  <PdcaBadge stage={a.pdcaStage} />
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {a.suggestedBy && (
+                      <span className="badge badge-purple">Suggested by {a.suggestedBy?.name || 'Member'}</span>
+                    )}
+                    {a.suggestionStatus === 'SUGGESTED' && <span className="badge badge-amber">Pending Approval</span>}
+                    {a.suggestionStatus === 'REJECTED' && <span className="badge badge-red">Rejected</span>}
+                    <PdcaBadge stage={a.pdcaStage} />
+                  </div>
                 </div>
                 <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 4 }}>
                   Expected outcome: {a.expectedOutcome || 'N/A'} • Priority: {a.priority}
                 </div>
+                {hasPermission('agenda.manage') && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                    {a.suggestionStatus === 'SUGGESTED' && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-success btn-sm"
+                          disabled={busyKey === `ap-ag-${a._id}`}
+                          onClick={() => approveSuggestion(a._id)}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={busyKey === `rj-ag-${a._id}`}
+                          onClick={() => rejectSuggestion(a._id)}
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingAgenda({ ...a })}>
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={busyKey === `del-ag-${a._id}`}
+                      onClick={() => deleteAgenda(a._id)}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
-          {hasPermission('agenda.manage') && (
-            <div className="card">
-              <h3 style={{ marginBottom: 12 }}>Add Agenda Item</h3>
-              <form onSubmit={addAgenda}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {hasPermission('agenda.manage') && (
+              <div className="card">
+                <h3 style={{ marginBottom: 12 }}>Add Official Agenda Item</h3>
+                <form onSubmit={addAgenda}>
+                  <div className="form-group">
+                    <label>Agenda Title</label>
+                    <input className="form-control" value={agendaForm.title} onChange={(e) => setAgendaForm({ ...agendaForm, title: e.target.value })} required />
+                  </div>
+                  <div className="grid-2">
+                    <div className="form-group">
+                      <label>PDCA Stage</label>
+                      <select className="form-control" value={agendaForm.pdcaStage} onChange={(e) => setAgendaForm({ ...agendaForm, pdcaStage: e.target.value })}>
+                        <option value="PLAN">PLAN</option>
+                        <option value="DO">DO</option>
+                        <option value="CHECK">CHECK</option>
+                        <option value="ACT">ACT</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Priority</label>
+                      <select className="form-control" value={agendaForm.priority} onChange={(e) => setAgendaForm({ ...agendaForm, priority: e.target.value })}>
+                        <option value="LOW">LOW</option>
+                        <option value="MEDIUM">MEDIUM</option>
+                        <option value="HIGH">HIGH</option>
+                        <option value="CRITICAL">CRITICAL</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label>Expected Outcome</label>
+                    <input className="form-control" value={agendaForm.expectedOutcome} onChange={(e) => setAgendaForm({ ...agendaForm, expectedOutcome: e.target.value })} />
+                  </div>
+                  <button className="btn btn-primary" type="submit" disabled={busyKey === 'agenda'}>
+                    {busyKey === 'agenda' ? <><span className="spinner" /> Adding...</> : 'Add Agenda'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <div className="card" style={searchParams.get('suggest') === '1' ? { borderColor: 'var(--primary)', borderWidth: 2 } : undefined}>
+              <h3 style={{ marginBottom: 8 }}>Suggest Agenda Item</h3>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+                Suggestions are logged with your name and sent to the Meeting Admin for review.
+              </p>
+              <form onSubmit={submitSuggestion}>
                 <div className="form-group">
-                  <label>Agenda Title</label>
-                  <input className="form-control" value={agendaForm.title} onChange={(e) => setAgendaForm({ ...agendaForm, title: e.target.value })} required />
+                  <label>Suggested Topic</label>
+                  <input className="form-control" value={suggestForm.title} onChange={(e) => setSuggestForm({ ...suggestForm, title: e.target.value })} required />
                 </div>
                 <div className="grid-2">
                   <div className="form-group">
                     <label>PDCA Stage</label>
-                    <select className="form-control" value={agendaForm.pdcaStage} onChange={(e) => setAgendaForm({ ...agendaForm, pdcaStage: e.target.value })}>
+                    <select className="form-control" value={suggestForm.pdcaStage} onChange={(e) => setSuggestForm({ ...suggestForm, pdcaStage: e.target.value })}>
                       <option value="PLAN">PLAN</option>
                       <option value="DO">DO</option>
                       <option value="CHECK">CHECK</option>
@@ -181,7 +318,7 @@ export default function MeetingDetailView() {
                   </div>
                   <div className="form-group">
                     <label>Priority</label>
-                    <select className="form-control" value={agendaForm.priority} onChange={(e) => setAgendaForm({ ...agendaForm, priority: e.target.value })}>
+                    <select className="form-control" value={suggestForm.priority} onChange={(e) => setSuggestForm({ ...suggestForm, priority: e.target.value })}>
                       <option value="LOW">LOW</option>
                       <option value="MEDIUM">MEDIUM</option>
                       <option value="HIGH">HIGH</option>
@@ -191,14 +328,14 @@ export default function MeetingDetailView() {
                 </div>
                 <div className="form-group">
                   <label>Expected Outcome</label>
-                  <input className="form-control" value={agendaForm.expectedOutcome} onChange={(e) => setAgendaForm({ ...agendaForm, expectedOutcome: e.target.value })} />
+                  <input className="form-control" value={suggestForm.expectedOutcome} onChange={(e) => setSuggestForm({ ...suggestForm, expectedOutcome: e.target.value })} />
                 </div>
-                <button className="btn btn-primary" type="submit" disabled={busyKey === 'agenda'}>
-                  {busyKey === 'agenda' ? <><span className="spinner" /> Adding...</> : 'Add Agenda'}
+                <button className="btn btn-secondary" type="submit" disabled={busyKey === 'suggest-agenda'}>
+                  {busyKey === 'suggest-agenda' ? <><span className="spinner" /> Submitting...</> : 'Submit Suggestion'}
                 </button>
               </form>
             </div>
-          )}
+          </div>
         </div>
       )}
 
@@ -380,6 +517,50 @@ export default function MeetingDetailView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {editingAgenda && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <div className="modal-header">
+              <h3>Edit Agenda Item</h3>
+              <button className="btn btn-secondary btn-sm" onClick={() => setEditingAgenda(null)}>Close</button>
+            </div>
+            <form onSubmit={saveEditedAgenda}>
+              <div className="form-group">
+                <label>Title</label>
+                <input className="form-control" value={editingAgenda.title} onChange={(e) => setEditingAgenda({ ...editingAgenda, title: e.target.value })} required />
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>PDCA Stage</label>
+                  <select className="form-control" value={editingAgenda.pdcaStage} onChange={(e) => setEditingAgenda({ ...editingAgenda, pdcaStage: e.target.value })}>
+                    <option value="PLAN">PLAN</option>
+                    <option value="DO">DO</option>
+                    <option value="CHECK">CHECK</option>
+                    <option value="ACT">ACT</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Priority</label>
+                  <select className="form-control" value={editingAgenda.priority} onChange={(e) => setEditingAgenda({ ...editingAgenda, priority: e.target.value })}>
+                    <option value="LOW">LOW</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="HIGH">HIGH</option>
+                    <option value="CRITICAL">CRITICAL</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Expected Outcome</label>
+                <input className="form-control" value={editingAgenda.expectedOutcome || ''} onChange={(e) => setEditingAgenda({ ...editingAgenda, expectedOutcome: e.target.value })} />
+              </div>
+              <button className="btn btn-primary" type="submit" disabled={busyKey === 'edit-agenda'}>
+                {busyKey === 'edit-agenda' ? <><span className="spinner" /> Saving...</> : 'Save Agenda'}
+              </button>
+            </form>
           </div>
         </div>
       )}
