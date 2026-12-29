@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Bell,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../api';
@@ -23,6 +25,7 @@ export default function AppLayout() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotif, setShowNotif] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   async function loadNotifications() {
     try {
@@ -45,34 +48,49 @@ export default function AppLayout() {
     loadNotifications();
   }
 
+  const closeMobile = () => setMobileMenuOpen(false);
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="sidebar-header">
-          <img src="/logo-white.png" alt="Futureace" style={{ height: 28, objectFit: 'contain', marginBottom: 6 }} />
-          <div className="sidebar-logo">PDCA</div>
-          <div className="sidebar-sub">Operations Management</div>
+      {mobileMenuOpen && <div className="sidebar-backdrop" onClick={closeMobile} />}
+
+      <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+        <div className="sidebar-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <img src="/logo-white.png" alt="Futureace" style={{ height: 28, objectFit: 'contain', marginBottom: 6 }} />
+            <div className="sidebar-logo">PDCA</div>
+            <div className="sidebar-sub">Organizational Intelligence</div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm mobile-menu-btn"
+            onClick={closeMobile}
+            style={{ background: 'transparent', borderColor: 'rgba(255,255,255,0.2)', color: '#fff', padding: '4px 6px' }}
+            aria-label="Close menu"
+          >
+            <X size={16} />
+          </button>
         </div>
 
         <nav className="sidebar-nav">
           <div className="nav-section-label">Workspace</div>
-          <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          <NavLink to="/" end onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <LayoutDashboard size={17} /> Dashboard
           </NavLink>
-          <NavLink to="/my-portal" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          <NavLink to="/my-portal" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CheckSquare size={17} /> My Task Portal
           </NavLink>
-          <NavLink to="/meetings" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          <NavLink to="/meetings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CalendarDays size={17} /> Meetings & PDCA
           </NavLink>
-          <NavLink to="/tasks" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          <NavLink to="/tasks" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CheckSquare size={17} /> Action Plans & Tasks
           </NavLink>
-          <NavLink to="/eisenhower" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+          <NavLink to="/eisenhower" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <Grid2x2 size={17} /> Eisenhower Matrix
           </NavLink>
           {hasPermission('task.verify') && (
-            <NavLink to="/reviews" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/reviews" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <ClipboardCheck size={17} /> Verification Queue
             </NavLink>
           )}
@@ -81,27 +99,27 @@ export default function AppLayout() {
             <div className="nav-section-label">Management</div>
           )}
           {(hasPermission('report.organization') || hasPermission('report.department')) && (
-            <NavLink to="/reports" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/reports" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <FileBarChart size={17} /> Reports & Exports
             </NavLink>
           )}
           {hasPermission('employee.manage') && (
-            <NavLink to="/employees" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/employees" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Users size={17} /> Employees
             </NavLink>
           )}
           {hasPermission('department.manage') && (
-            <NavLink to="/departments" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/departments" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Building2 size={17} /> Departments
             </NavLink>
           )}
           {(hasPermission('employee.handover') || hasPermission('employee.manage')) && (
-            <NavLink to="/handover" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/handover" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <ArrowLeftRight size={17} /> Employee Handover
             </NavLink>
           )}
           {(hasPermission('role.manage') || hasPermission('audit.view') || hasPermission('organization.manage')) && (
-            <NavLink to="/settings" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <NavLink to="/settings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <ShieldCheck size={17} /> Roles & Audit
             </NavLink>
           )}
@@ -110,8 +128,17 @@ export default function AppLayout() {
 
       <div className="main-area">
         <header className="topbar">
-          <div className="topbar-title">
-            {user?.name} <span className="badge badge-blue" style={{ marginLeft: 8 }}>{user?.roles?.[0]?.name || user?.scope}</span>
+          <div className="topbar-title topbar-user">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={17} />
+            </button>
+            <span className="topbar-user-name">{user?.name}</span>
+            <span className="badge badge-blue">{user?.roles?.[0]?.name || user?.scope}</span>
           </div>
 
           <div className="topbar-actions">
@@ -119,6 +146,7 @@ export default function AppLayout() {
               className="btn btn-secondary btn-sm"
               onClick={() => setShowNotif((prev) => !prev)}
               style={{ position: 'relative' }}
+              aria-label="Notifications"
             >
               <Bell size={16} />
               {unreadCount > 0 && <span className="badge badge-red">{unreadCount}</span>}

@@ -130,28 +130,30 @@ export default function HandoverView() {
 
       <div className="card">
         <h3 style={{ marginBottom: 12 }}>Handover History</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>From</th>
-              <th>To</th>
-              <th>Tasks Transferred</th>
-              <th>Reason</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {handovers.map((h) => (
-              <tr key={h._id}>
-                <td>{h.fromUserId?.name}</td>
-                <td>{h.toUserId?.name}</td>
-                <td>{h.reassignedTaskIds?.length || 0}</td>
-                <td>{h.reason}</td>
-                <td>{new Date(h.createdAt).toLocaleString()}</td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>From</th>
+                <th>To</th>
+                <th>Tasks Transferred</th>
+                <th>Reason</th>
+                <th>Date</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {handovers.map((h) => (
+                <tr key={h._id}>
+                  <td>{h.fromUserId?.name}</td>
+                  <td>{h.toUserId?.name}</td>
+                  <td>{h.reassignedTaskIds?.length || 0}</td>
+                  <td>{h.reason}</td>
+                  <td>{new Date(h.createdAt).toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

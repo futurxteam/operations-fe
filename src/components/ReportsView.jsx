@@ -53,22 +53,22 @@ export default function ReportsView() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <select className="form-control" style={{ width: 170 }} value={filters.pdcaStage} onChange={(e) => setFilters({ ...filters, pdcaStage: e.target.value })}>
+      <div className="card filter-bar">
+        <select className="form-control filter-select" value={filters.pdcaStage} onChange={(e) => setFilters({ ...filters, pdcaStage: e.target.value })}>
           <option value="">All PDCA</option>
           <option value="PLAN">PLAN</option>
           <option value="DO">DO</option>
           <option value="CHECK">CHECK</option>
           <option value="ACT">ACT</option>
         </select>
-        <select className="form-control" style={{ width: 170 }} value={filters.eisenhowerQuadrant} onChange={(e) => setFilters({ ...filters, eisenhowerQuadrant: e.target.value })}>
+        <select className="form-control filter-select" value={filters.eisenhowerQuadrant} onChange={(e) => setFilters({ ...filters, eisenhowerQuadrant: e.target.value })}>
           <option value="">All Quadrants</option>
           <option value="Q1">Q1</option>
           <option value="Q2">Q2</option>
           <option value="Q3">Q3</option>
           <option value="Q4">Q4</option>
         </select>
-        <select className="form-control" style={{ width: 170 }} value={filters.overdue} onChange={(e) => setFilters({ ...filters, overdue: e.target.value })}>
+        <select className="form-control filter-select" value={filters.overdue} onChange={(e) => setFilters({ ...filters, overdue: e.target.value })}>
           <option value="">All Deadlines</option>
           <option value="true">Overdue Only</option>
         </select>

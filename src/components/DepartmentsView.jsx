@@ -41,24 +41,26 @@ export default function DepartmentsView() {
       <div className="grid-2">
         <div className="card">
           <h3 style={{ marginBottom: 12 }}>Active Departments</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Department Head</th>
-              </tr>
-            </thead>
-            <tbody>
-              {departments.map((d) => (
-                <tr key={d._id}>
-                  <td><strong>{d.code}</strong></td>
-                  <td>{d.name}</td>
-                  <td>{d.headUserId?.name || 'Unassigned'}</td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Department Head</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {departments.map((d) => (
+                  <tr key={d._id}>
+                    <td><strong>{d.code}</strong></td>
+                    <td>{d.name}</td>
+                    <td>{d.headUserId?.name || 'Unassigned'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div className="card">

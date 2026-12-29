@@ -281,20 +281,7 @@ export default function MeetingDetailView() {
                         GENERATED ACTION TASKS ({linkedTasks.length})
                       </div>
                       {linkedTasks.map((t) => (
-                        <div
-                          key={t._id}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: 8,
-                            padding: '6px 8px',
-                            background: '#f8fafc',
-                            borderRadius: 6,
-                            marginBottom: 4,
-                            fontSize: '0.81rem',
-                          }}
-                        >
+                        <div key={t._id} className="decision-task-row">
                           <div>
                             <strong>{t.taskCode}</strong> — {t.title}
                             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -371,26 +358,28 @@ export default function MeetingDetailView() {
 
       {tab === 'participants' && (
         <div className="card">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Attendance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {participants.map((p) => (
-                <tr key={p._id}>
-                  <td>{p.userId?.name}</td>
-                  <td>{p.userId?.email}</td>
-                  <td>{p.role}</td>
-                  <td><span className="badge badge-blue">{p.attendanceStatus}</span></td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Attendance</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {participants.map((p) => (
+                  <tr key={p._id}>
+                    <td>{p.userId?.name}</td>
+                    <td>{p.userId?.email}</td>
+                    <td>{p.role}</td>
+                    <td><span className="badge badge-blue">{p.attendanceStatus}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

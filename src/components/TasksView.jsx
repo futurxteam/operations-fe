@@ -71,22 +71,22 @@ export default function TasksView() {
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: 16, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <select className="form-control" style={{ width: 170 }} value={filters.pdcaStage} onChange={(e) => setFilters({ ...filters, pdcaStage: e.target.value })}>
+      <div className="card filter-bar">
+        <select className="form-control filter-select" value={filters.pdcaStage} onChange={(e) => setFilters({ ...filters, pdcaStage: e.target.value })}>
           <option value="">All PDCA Stages</option>
           <option value="PLAN">PLAN</option>
           <option value="DO">DO</option>
           <option value="CHECK">CHECK</option>
           <option value="ACT">ACT</option>
         </select>
-        <select className="form-control" style={{ width: 180 }} value={filters.eisenhowerQuadrant} onChange={(e) => setFilters({ ...filters, eisenhowerQuadrant: e.target.value })}>
+        <select className="form-control filter-select" value={filters.eisenhowerQuadrant} onChange={(e) => setFilters({ ...filters, eisenhowerQuadrant: e.target.value })}>
           <option value="">All Quadrants</option>
           <option value="Q1">Q1 — Do First</option>
           <option value="Q2">Q2 — Schedule</option>
           <option value="Q3">Q3 — Delegate</option>
           <option value="Q4">Q4 — Eliminate</option>
         </select>
-        <select className="form-control" style={{ width: 200 }} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+        <select className="form-control filter-select" value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
           <option value="">All Statuses</option>
           <option value="NOT_STARTED">Not Started</option>
           <option value="IN_PROGRESS">In Progress</option>
