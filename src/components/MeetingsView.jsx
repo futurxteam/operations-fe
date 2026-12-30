@@ -143,8 +143,8 @@ const EMPTY_FORM = {
   taskReviewPolicy: 'MEETING_OWNER',
   defaultReviewerId: '',
   date: new Date().toISOString().slice(0, 10),
-  startTime: '10:00',
-  endTime: '11:30',
+  startTime: '',
+  endTime: '',
   durationMinutes: 90,
   isRecurring: true,
   frequency: 'WEEKLY',
@@ -168,6 +168,8 @@ export default function MeetingsView() {
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [statusEditId, setStatusEditId] = useState(null);
+  const [statusBusyId, setStatusBusyId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -193,6 +195,17 @@ export default function MeetingsView() {
   useEffect(() => {
     load(page, limit);
   }, [page, limit]);
+
+  async function handleQuickStatusChange(meetingId, nextStatus) {
+    setStatusBusyId(meetingId);
+    try {
+      await api.put(`/meetings/${meetingId}`, { status: nextStatus });
+      setMeetings((prev) => prev.map((item) => (item._id === meetingId ? { ...item, status: nextStatus } : item)));
+    } finally {
+      setStatusBusyId(null);
+      setStatusEditId(null);
+    }
+  }
 
   function openCreate() {
     setEditingId(null);
@@ -375,7 +388,35 @@ export default function MeetingsView() {
                     <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.date).toLocaleDateString()} ({m.startTime}–{m.endTime})</td>
                     <td><span className="badge badge-slate">{m.meetingProvider}</span></td>
                     <td>{m.ownerId?.name}</td>
-                    <td><StatusBadge status={m.status} /></td>
+                    <td>
+                      {canEdit && statusEditId === m._id ? (
+                        <select
+                          className="form-control"
+                          style={{ padding: '4px 8px', fontSize: '0.8rem', minWidth: 130 }}
+                          value={m.status}
+                          disabled={statusBusyId === m._id}
+                          autoFocus
+                          onBlur={() => setStatusEditId(null)}
+                          onChange={(e) => handleQuickStatusChange(m._id, e.target.value)}
+                        >
+                          <option value="SCHEDULED">SCHEDULED</option>
+                          <option value="IN_PROGRESS">IN PROGRESS</option>
+                          <option value="COMPLETED">COMPLETED</option>
+                          <option value="CANCELLED">CANCELLED</option>
+                        </select>
+                      ) : canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => setStatusEditId(m._id)}
+                          title="Click to change status"
+                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                        >
+                          <StatusBadge status={m.status} />
+                        </button>
+                      ) : (
+                        <StatusBadge status={m.status} />
+                      )}
+                    </td>
                     {canEdit && (
                       <td>
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(m)}>

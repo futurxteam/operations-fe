@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { PdcaBadge, EisenhowerBadge, StatusBadge } from '../components/Badges';
 import PaginationBar from '../components/PaginationBar';
 
 export default function ReviewerDashboard() {
+  const { user } = useAuth();
+  const isOrgAdmin = Boolean(user?.isSystemAdmin || user?.scope === 'ORG');
   const [tasks, setTasks] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(30);
@@ -15,7 +18,12 @@ export default function ReviewerDashboard() {
 
   async function load(nextPage = page, nextLimit = limit) {
     const res = await api.get(`/tasks?status=SUBMITTED_FOR_REVIEW&includeAttachments=true&page=${nextPage}&limit=${nextLimit}`);
-    setTasks(res.tasks || []);
+    const rows = res.tasks || [];
+    setTasks(
+      isOrgAdmin
+        ? rows
+        : rows.filter((t) => String(t.primaryOwnerId?._id || t.primaryOwnerId) !== String(user?._id))
+    );
     setTotal(res.total || 0);
     setTotalPages(res.totalPages || 1);
   }
