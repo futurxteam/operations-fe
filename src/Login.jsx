@@ -27,19 +27,6 @@ export default function Login() {
     }
   }
 
-  async function quickDemo(demoEmail) {
-    setError('');
-    setSubmitting(true);
-    try {
-      await login(demoEmail, 'Demo@123');
-      navigate(redirectTarget, { replace: true });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   return (
     <div className="auth-page">
       <div className="auth-card">
@@ -59,7 +46,7 @@ export default function Login() {
               className="form-control"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@pdca.local"
+              placeholder="you@organization.com"
               required
             />
           </div>
@@ -78,26 +65,6 @@ export default function Login() {
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
-
-        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center', marginBottom: 8 }}>
-            1-CLICK DEMO LOGIN (after running npm run seed)
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={submitting} onClick={() => quickDemo('admin@pdca.local')}>
-              Demo Admin
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={submitting} onClick={() => quickDemo('head@pdca.local')}>
-              Demo Dept Head
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={submitting} onClick={() => quickDemo('employee@pdca.local')}>
-              Demo Employee
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={submitting} onClick={() => quickDemo('reviewer@pdca.local')}>
-              Demo Reviewer
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );
