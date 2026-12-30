@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { PdcaBadge, EisenhowerBadge, StatusBadge } from './Badges';
@@ -6,6 +7,7 @@ import PaginationBar from './PaginationBar';
 
 export default function TasksView() {
   const { hasPermission } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tasks, setTasks] = useState([]);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(30);
@@ -57,6 +59,15 @@ export default function TasksView() {
   useEffect(() => {
     load(page, limit);
   }, [page, limit, filters.pdcaStage, filters.eisenhowerQuadrant, filters.status]);
+
+  useEffect(() => {
+    const taskId = searchParams.get('taskId');
+    if (taskId) {
+      openDetail(taskId).then(() => {
+        setSearchParams({}, { replace: true });
+      }).catch(() => {});
+    }
+  }, [searchParams]);
 
   async function handleCreate(e) {
     e.preventDefault();

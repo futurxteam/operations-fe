@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { EisenhowerBadge, StatusBadge } from './Badges';
 
@@ -10,6 +11,7 @@ const QUADRANT_META = {
 };
 
 export default function EisenhowerView() {
+  const navigate = useNavigate();
   const [dist, setDist] = useState(null);
   const [tasks, setTasks] = useState([]);
 
@@ -59,9 +61,13 @@ export default function EisenhowerView() {
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>No tasks in {q}.</p>
               ) : (
                 qTasks.map((t) => (
-                  <div key={t._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <div
+                    key={t._id}
+                    onClick={() => navigate(`/tasks?taskId=${t._id}`)}
+                    style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }}
+                  >
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>{t.taskCode} — {t.title}</div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem', color: 'var(--primary)' }}>{t.taskCode} — {t.title}</div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t.primaryOwnerId?.name} • Due {new Date(t.deadline).toLocaleDateString()}</div>
                     </div>
                     <StatusBadge status={t.status} />
