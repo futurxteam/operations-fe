@@ -13,7 +13,8 @@ export default function EmployeesView() {
   const [showCreate, setShowCreate] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [editForm, setEditForm] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
     designation: '',
     departmentId: '',
     employeeType: 'STAFF',
@@ -30,7 +31,8 @@ export default function EmployeesView() {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     employeeId: '',
-    name: '',
+    firstName: '',
+    lastName: '',
     email: '',
     password: '',
     designation: 'Employee',
@@ -94,11 +96,15 @@ export default function EmployeesView() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.post('/users', form);
+      await api.post('/users', {
+        ...form,
+        name: [form.firstName.trim(), form.lastName.trim()].filter(Boolean).join(' '),
+      });
       setShowCreate(false);
       setForm({
         employeeId: '',
-        name: '',
+        firstName: '',
+        lastName: '',
         email: '',
         password: '',
         designation: 'Employee',
@@ -119,8 +125,12 @@ export default function EmployeesView() {
     setEditError('');
     setLinkTarget(u.employeeType === 'FACULTY' ? 'LMS' : 'SALES');
     setEditLinkStatus('');
+    const parts = String(u.name || '').trim().split(/\s+/);
+    const derivedFirst = u.firstName || parts[0] || '';
+    const derivedLast = u.lastName !== undefined && u.lastName !== '' ? u.lastName : parts.slice(1).join(' ');
     setEditForm({
-      name: u.name || '',
+      firstName: derivedFirst,
+      lastName: derivedLast,
       designation: u.designation || '',
       departmentId: u.departmentId?._id || u.departmentId || '',
       employeeType: u.employeeType || 'STAFF',
@@ -189,7 +199,9 @@ export default function EmployeesView() {
     setSubmitting(true);
     try {
       const payload = {
-        name: editForm.name,
+        firstName: editForm.firstName.trim(),
+        lastName: editForm.lastName.trim(),
+        name: [editForm.firstName.trim(), editForm.lastName.trim()].filter(Boolean).join(' '),
         designation: editForm.designation,
         departmentId: editForm.departmentId || null,
         employeeType: editForm.employeeType,
@@ -294,29 +306,35 @@ export default function EmployeesView() {
             <form onSubmit={handleCreate}>
               <div className="grid-2">
                 <div className="form-group">
-                  <label>Employee ID</label>
-                  <input className="form-control" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} required />
+                  <label>Employee ID (Optional - Auto-generated)</label>
+                  <input className="form-control" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} placeholder="Auto-generated if left blank" />
                 </div>
-                <div className="form-group">
-                  <label>Full Name</label>
-                  <input className="form-control" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-                </div>
-              </div>
-              <div className="grid-2">
                 <div className="form-group">
                   <label>Email</label>
                   <input type="email" className="form-control" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
                 </div>
+              </div>
+              <div className="grid-2">
                 <div className="form-group">
-                  <label>Initial Password</label>
-                  <input type="password" className="form-control" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+                  <label>First Name</label>
+                  <input className="form-control" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label>Last Name</label>
+                  <input className="form-control" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
                 </div>
               </div>
               <div className="grid-2">
                 <div className="form-group">
+                  <label>Initial Password</label>
+                  <input type="password" className="form-control" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
+                </div>
+                <div className="form-group">
                   <label>Designation</label>
                   <input className="form-control" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} />
                 </div>
+              </div>
+              <div className="grid-2">
                 <div className="form-group">
                   <label>Department</label>
                   <select className="form-control" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })}>
@@ -375,19 +393,25 @@ export default function EmployeesView() {
             <form onSubmit={handleUpdate}>
               <div className="grid-2">
                 <div className="form-group">
-                  <label>Full Name</label>
-                  <input className="form-control" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
+                  <label>First Name</label>
+                  <input className="form-control" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required />
                 </div>
                 <div className="form-group">
-                  <label>Email</label>
-                  <input className="form-control" value={editingUser.email} disabled />
+                  <label>Last Name</label>
+                  <input className="form-control" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} />
                 </div>
               </div>
               <div className="grid-2">
                 <div className="form-group">
+                  <label>Email</label>
+                  <input className="form-control" value={editingUser.email} disabled />
+                </div>
+                <div className="form-group">
                   <label>Designation</label>
                   <input className="form-control" value={editForm.designation} onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
                 </div>
+              </div>
+              <div className="grid-2">
                 <div className="form-group">
                   <label>Department</label>
                   <select className="form-control" value={editForm.departmentId} onChange={(e) => setEditForm({ ...editForm, departmentId: e.target.value })}>
@@ -447,8 +471,8 @@ export default function EmployeesView() {
                       value={linkTarget}
                       onChange={(e) => { setLinkTarget(e.target.value); setEditLinkStatus(''); }}
                     >
-                      <option value="SALES">Sales (Lead Management)</option>
-                      <option value="LMS">LMS (FA Backend)</option>
+                      <option value="SALES">Sales</option>
+                      <option value="LMS">LMS</option>
                     </select>
                     <button type="button" className="btn btn-secondary btn-sm" disabled={checkingEditLink} onClick={handleLinkExternal}>
                       {checkingEditLink ? <><span className="spinner" /> Linking...</> : `Link ${linkTarget === 'LMS' ? 'LMS' : 'Sales'}`}
