@@ -255,7 +255,7 @@ export default function EmployeesView() {
                 <th>Name</th>
                 <th>Email</th>
                 <th>Designation</th>
-                <th>Type / LMS</th>
+                <th>Type / Link</th>
                 <th>Department</th>
                 <th>Roles</th>
                 <th>Status</th>
@@ -275,35 +275,35 @@ export default function EmployeesView() {
                 users.map((u) => {
                   const userIsAdmin = Boolean(u.isSystemAdmin || (u.roleIds || []).some(isRoleAdmin));
                   return (
-                  <tr key={u._id}>
-                    <td><strong>{u.employeeId}</strong></td>
-                    <td>{u.name}</td>
-                    <td>{u.email}</td>
-                    <td>{u.designation}</td>
-                    <td>
-                      {userIsAdmin ? (
-                        <span className="badge badge-slate">{u.designation || 'Admin'}</span>
-                      ) : (
-                        <span className={`badge ${u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
-                          {u.employeeType || 'STAFF'}
-                        </span>
-                      )}
-                      {u.lmsLink?.linked && (
-                        <span className="badge badge-green" style={{ marginLeft: 4 }}>LMS Linked</span>
-                      )}
-                      {u.salesLink?.linked && (
-                        <span className="badge badge-blue" style={{ marginLeft: 4 }}>Sales Linked</span>
-                      )}
-                    </td>
-                    <td>{u.departmentId?.name || '—'}</td>
-                    <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
-                    <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
-                    <td>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(u)}>
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
+                    <tr key={u._id}>
+                      <td><strong>{u.employeeId}</strong></td>
+                      <td>{u.name}</td>
+                      <td>{u.email}</td>
+                      <td>{u.designation}</td>
+                      <td>
+                        {userIsAdmin ? (
+                          <span className="badge badge-slate">{u.designation || 'Admin'}</span>
+                        ) : (
+                          <span className={`badge ${u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
+                            {u.employeeType || 'STAFF'}
+                          </span>
+                        )}
+                        {u.lmsLink?.linked && (
+                          <span className="badge badge-green" style={{ marginLeft: 4 }}>LMS Linked</span>
+                        )}
+                        {u.salesLink?.linked && (
+                          <span className="badge badge-blue" style={{ marginLeft: 4 }}>Sales Linked</span>
+                        )}
+                      </td>
+                      <td>{u.departmentId?.name || '—'}</td>
+                      <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
+                      <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
+                      <td>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(u)}>
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
                   );
                 })
               )}
