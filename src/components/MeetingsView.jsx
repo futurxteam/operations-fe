@@ -38,12 +38,17 @@ function MultiSelectDropdown({ label, options, selectedIds, onChange, placeholde
     selectedLabels.length === 0
       ? placeholder
       : selectedLabels.length <= 2
-      ? selectedLabels.join(', ')
+      ? `${selectedLabels.length} selected — ${selectedLabels.join(', ')}`
       : `${selectedLabels.length} selected`;
 
   return (
     <div className="form-group" ref={wrapRef} style={{ position: 'relative' }}>
-      <label>{label}</label>
+      <label>
+        {label}{' '}
+        {selectedIds.length > 0 && (
+          <span className="badge badge-blue" style={{ marginLeft: 6 }}>{selectedIds.length}</span>
+        )}
+      </label>
       <button
         type="button"
         className="form-control"
@@ -253,7 +258,45 @@ export default function MeetingsView() {
     }
   }
 
-  const userOptions = users.map((u) => ({
+  function getDeptMemberIds(deptIds) {
+    if (!deptIds || deptIds.length === 0) return [];
+    const deptSet = new Set(deptIds.map(String));
+    const headUserIds = new Set(
+      departments
+        .filter((d) => deptSet.has(String(d._id)) && d.headUserId)
+        .map((d) => String(d.headUserId?._id || d.headUserId))
+    );
+    return users
+      .filter((u) => {
+        const uDeptId = String(u.departmentId?._id || u.departmentId || '');
+        return deptSet.has(uDeptId) || headUserIds.has(String(u._id));
+      })
+      .map((u) => u._id);
+  }
+
+  function handleDepartmentsChange(nextDeptIds) {
+    const prevDeptMembers = new Set(getDeptMemberIds(form.departmentIds).map(String));
+    const nextDeptMembers = getDeptMemberIds(nextDeptIds);
+    // Keep manually selected participants who weren't only from the previous dept selection
+    const manualExtras = form.participantIds.filter((id) => !prevDeptMembers.has(String(id)));
+    const merged = Array.from(new Set([...manualExtras, ...nextDeptMembers]));
+    setForm({
+      ...form,
+      departmentIds: nextDeptIds,
+      participantIds: merged,
+    });
+  }
+
+  const filteredUsers =
+    form.departmentIds.length > 0
+      ? (() => {
+          const deptMemberSet = new Set(getDeptMemberIds(form.departmentIds).map(String));
+          const selectedSet = new Set(form.participantIds.map(String));
+          return users.filter((u) => deptMemberSet.has(String(u._id)) || selectedSet.has(String(u._id)));
+        })()
+      : users;
+
+  const userOptions = filteredUsers.map((u) => ({
     id: u._id,
     label: `${u.name}${u.designation ? ` (${u.designation})` : ''}`,
   }));
@@ -434,19 +477,19 @@ export default function MeetingsView() {
               )}
 
               <MultiSelectDropdown
+                label="Departments"
+                options={deptOptions}
+                selectedIds={form.departmentIds}
+                onChange={handleDepartmentsChange}
+                placeholder="Select departments (optional)..."
+              />
+
+              <MultiSelectDropdown
                 label="Participants (Members)"
                 options={userOptions}
                 selectedIds={form.participantIds}
                 onChange={(ids) => setForm({ ...form, participantIds: ids })}
                 placeholder="Select meeting participants..."
-              />
-
-              <MultiSelectDropdown
-                label="Departments"
-                options={deptOptions}
-                selectedIds={form.departmentIds}
-                onChange={(ids) => setForm({ ...form, departmentIds: ids })}
-                placeholder="Select departments..."
               />
 
               <div className="form-group">
