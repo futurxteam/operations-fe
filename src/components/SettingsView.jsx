@@ -217,16 +217,22 @@ export default function SettingsView() {
                 <span>In-App Notifications (Bell Icon)</span>
               </label>
             </div>
-            <div className="form-group">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={notifPref.emailEnabled}
-                  onChange={(e) => setNotifPref({ ...notifPref, emailEnabled: e.target.checked })}
-                />
-                <span>Email Notifications</span>
-              </label>
-            </div>
+            {isAdmin ? (
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={notifPref.emailEnabled}
+                    onChange={(e) => setNotifPref({ ...notifPref, emailEnabled: e.target.checked })}
+                  />
+                  <span>Email Notifications</span>
+                </label>
+              </div>
+            ) : (
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+                Email notifications are managed organization-wide by your Administrator.
+              </p>
+            )}
             <button className="btn btn-primary" type="submit" disabled={savingPref}>
               {savingPref ? <><span className="spinner" /> Saving...</> : 'Save Preferences'}
             </button>
