@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import PaginationBar from './PaginationBar';
 
+const ADMIN_ROLE_SLUGS = new Set(['super_admin', 'organization_admin', 'meeting_admin']);
+
+function isRoleAdmin(role) {
+  if (!role) return false;
+  return ADMIN_ROLE_SLUGS.has(role.slug) || String(role.name || '').toLowerCase().includes('admin');
+}
+
 export default function EmployeesView() {
   const [users, setUsers] = useState([]);
   const [page, setPage] = useState(1);
@@ -265,16 +272,22 @@ export default function EmployeesView() {
                   <td colSpan={9} className="table-empty">No employees found.</td>
                 </tr>
               ) : (
-                users.map((u) => (
+                users.map((u) => {
+                  const userIsAdmin = Boolean(u.isSystemAdmin || (u.roleIds || []).some(isRoleAdmin));
+                  return (
                   <tr key={u._id}>
                     <td><strong>{u.employeeId}</strong></td>
                     <td>{u.name}</td>
                     <td>{u.email}</td>
                     <td>{u.designation}</td>
                     <td>
-                      <span className={`badge ${u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
-                        {u.employeeType || 'STAFF'}
-                      </span>
+                      {userIsAdmin ? (
+                        <span className="badge badge-slate">{u.designation || 'Admin'}</span>
+                      ) : (
+                        <span className={`badge ${u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
+                          {u.employeeType || 'STAFF'}
+                        </span>
+                      )}
                       {u.lmsLink?.linked && (
                         <span className="badge badge-green" style={{ marginLeft: 4 }}>LMS Linked</span>
                       )}
@@ -291,7 +304,8 @@ export default function EmployeesView() {
                       </button>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -355,25 +369,35 @@ export default function EmployeesView() {
               </div>
               <div className="grid-2">
                 <div className="form-group">
-                  <label>Employee Type</label>
-                  <select className="form-control" value={form.employeeType} onChange={(e) => setForm({ ...form, employeeType: e.target.value })}>
-                    <option value="STAFF">Staff</option>
-                    <option value="FACULTY">Faculty (LMS Linked)</option>
-                  </select>
-                </div>
-                <div className="form-group">
                   <label>Role</label>
                   <select
                     className="form-control"
                     value={form.roleIds[0] || ''}
-                    onChange={(e) => setForm({ ...form, roleIds: e.target.value ? [e.target.value] : [] })}
+                    onChange={(e) => {
+                      const roleId = e.target.value;
+                      const pickedRole = roles.find((r) => r._id === roleId);
+                      setForm({
+                        ...form,
+                        roleIds: roleId ? [roleId] : [],
+                        ...(isRoleAdmin(pickedRole) ? { employeeType: 'STAFF' } : {}),
+                      });
+                    }}
                   >
                     <option value="">Select role...</option>
                     {roles.map((r) => <option key={r._id} value={r._id}>{r.name} ({r.scope})</option>)}
                   </select>
                 </div>
+                {!isRoleAdmin(roles.find((r) => r._id === form.roleIds[0])) && (
+                  <div className="form-group">
+                    <label>Employee Type</label>
+                    <select className="form-control" value={form.employeeType} onChange={(e) => setForm({ ...form, employeeType: e.target.value })}>
+                      <option value="STAFF">Staff</option>
+                      <option value="FACULTY">Faculty (LMS Linked)</option>
+                    </select>
+                  </div>
+                )}
               </div>
-              {form.employeeType === 'FACULTY' && (
+              {!isRoleAdmin(roles.find((r) => r._id === form.roleIds[0])) && form.employeeType === 'FACULTY' && (
                 <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>LMS Faculty Verification</span>
@@ -432,23 +456,33 @@ export default function EmployeesView() {
               </div>
               <div className="grid-2">
                 <div className="form-group">
-                  <label>Employee Type</label>
-                  <select className="form-control" value={editForm.employeeType} onChange={(e) => setEditForm({ ...editForm, employeeType: e.target.value })}>
-                    <option value="STAFF">Staff</option>
-                    <option value="FACULTY">Faculty (LMS Linked)</option>
-                  </select>
-                </div>
-                <div className="form-group">
                   <label>Role</label>
                   <select
                     className="form-control"
                     value={editForm.roleIds[0] || ''}
-                    onChange={(e) => setEditForm({ ...editForm, roleIds: e.target.value ? [e.target.value] : [] })}
+                    onChange={(e) => {
+                      const roleId = e.target.value;
+                      const pickedRole = roles.find((r) => r._id === roleId);
+                      setEditForm({
+                        ...editForm,
+                        roleIds: roleId ? [roleId] : [],
+                        ...(isRoleAdmin(pickedRole) ? { employeeType: 'STAFF' } : {}),
+                      });
+                    }}
                   >
                     <option value="">Select role...</option>
                     {roles.map((r) => <option key={r._id} value={r._id}>{r.name} ({r.scope})</option>)}
                   </select>
                 </div>
+                {!(editingUser.isSystemAdmin || isRoleAdmin(roles.find((r) => r._id === editForm.roleIds[0]))) && (
+                  <div className="form-group">
+                    <label>Employee Type</label>
+                    <select className="form-control" value={editForm.employeeType} onChange={(e) => setEditForm({ ...editForm, employeeType: e.target.value })}>
+                      <option value="STAFF">Staff</option>
+                      <option value="FACULTY">Faculty (LMS Linked)</option>
+                    </select>
+                  </div>
+                )}
               </div>
               <div className="grid-2">
                 <div className="form-group">
