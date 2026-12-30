@@ -11,6 +11,22 @@ export default function EmployeesView() {
   const [departments, setDepartments] = useState([]);
   const [roles, setRoles] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    designation: '',
+    departmentId: '',
+    employeeType: 'STAFF',
+    roleIds: [],
+    status: 'ACTIVE',
+    password: '',
+    lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
+    salesLink: { linked: false, salesUserId: null, salesEmail: null, salesRole: null, syncedAt: null },
+  });
+  const [linkTarget, setLinkTarget] = useState('SALES');
+  const [editLinkStatus, setEditLinkStatus] = useState('');
+  const [checkingEditLink, setCheckingEditLink] = useState(false);
+  const [editError, setEditError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     employeeId: '',
@@ -98,6 +114,103 @@ export default function EmployeesView() {
     }
   }
 
+  function startEdit(u) {
+    setEditingUser(u);
+    setEditError('');
+    setLinkTarget(u.employeeType === 'FACULTY' ? 'LMS' : 'SALES');
+    setEditLinkStatus('');
+    setEditForm({
+      name: u.name || '',
+      designation: u.designation || '',
+      departmentId: u.departmentId?._id || u.departmentId || '',
+      employeeType: u.employeeType || 'STAFF',
+      roleIds: (u.roleIds || []).map((r) => r._id || r),
+      status: u.status || 'ACTIVE',
+      password: '',
+      lmsLink: u.lmsLink || { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
+      salesLink: u.salesLink || { linked: false, salesUserId: null, salesEmail: null, salesRole: null, syncedAt: null },
+    });
+  }
+
+  async function handleLinkExternal() {
+    if (!editingUser?.email) {
+      setEditLinkStatus('Employee email is required.');
+      return;
+    }
+    setCheckingEditLink(true);
+    setEditLinkStatus('');
+    try {
+      if (linkTarget === 'LMS') {
+        const res = await api.get(`/users/lms-faculty-lookup?email=${encodeURIComponent(editingUser.email)}`);
+        if (res.found && res.faculty) {
+          setEditForm((prev) => ({
+            ...prev,
+            employeeType: 'FACULTY',
+            lmsLink: {
+              linked: true,
+              lmsFacultyId: res.faculty.lmsFacultyId,
+              lmsEmail: res.faculty.email,
+              syncedAt: new Date().toISOString(),
+            },
+          }));
+          setEditLinkStatus(`Verified in LMS: ${res.faculty.name} (${res.faculty.lmsFacultyId})`);
+        } else {
+          setEditLinkStatus(res.message || 'No matching faculty found in LMS.');
+        }
+      } else {
+        const res = await api.get(`/users/sales-lookup?email=${encodeURIComponent(editingUser.email)}`);
+        if (res.found && res.salesUser) {
+          setEditForm((prev) => ({
+            ...prev,
+            salesLink: {
+              linked: true,
+              salesUserId: res.salesUser.salesUserId,
+              salesEmail: res.salesUser.email,
+              salesRole: res.salesUser.role,
+              syncedAt: new Date().toISOString(),
+            },
+          }));
+          setEditLinkStatus(`Verified active Sales user: ${res.salesUser.name} (${res.salesUser.role})`);
+        } else {
+          setEditLinkStatus(res.message || 'No active (non-disabled) Sales employee found with this email.');
+        }
+      }
+    } catch (err) {
+      setEditLinkStatus(err.message || 'External lookup failed');
+    } finally {
+      setCheckingEditLink(false);
+    }
+  }
+
+  async function handleUpdate(e) {
+    e.preventDefault();
+    if (!editingUser) return;
+    setEditError('');
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: editForm.name,
+        designation: editForm.designation,
+        departmentId: editForm.departmentId || null,
+        employeeType: editForm.employeeType,
+        roleIds: editForm.roleIds,
+        status: editForm.status,
+        lmsLink: editForm.lmsLink,
+        salesLink: editForm.salesLink,
+      };
+      if (editForm.password && editForm.password.length >= 6) {
+        payload.password = editForm.password;
+      }
+      await api.put(`/users/${editingUser._id}`, payload);
+      setEditingUser(null);
+      await load();
+    } catch (err) {
+      setEditError(err.message || 'Failed to update employee');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -121,12 +234,13 @@ export default function EmployeesView() {
                 <th>Department</th>
                 <th>Roles</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="table-empty">No employees found.</td>
+                  <td colSpan={9} className="table-empty">No employees found.</td>
                 </tr>
               ) : (
                 users.map((u) => (
@@ -142,10 +256,18 @@ export default function EmployeesView() {
                       {u.lmsLink?.linked && (
                         <span className="badge badge-green" style={{ marginLeft: 4 }}>LMS Linked</span>
                       )}
+                      {u.salesLink?.linked && (
+                        <span className="badge badge-blue" style={{ marginLeft: 4 }}>Sales Linked</span>
+                      )}
                     </td>
                     <td>{u.departmentId?.name || '—'}</td>
                     <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
                     <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
+                    <td>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(u)}>
+                        Edit
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -237,6 +359,149 @@ export default function EmployeesView() {
               <button className="btn btn-primary" type="submit" disabled={submitting}>
                 {submitting ? <><span className="spinner" /> Creating...</> : 'Create Employee'}
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editingUser && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <div className="modal-header">
+              <h3>Edit Employee — {editingUser.employeeId}</h3>
+              <button className="btn btn-secondary btn-sm" onClick={() => setEditingUser(null)}>Close</button>
+            </div>
+            {editError && <div className="alert-error" style={{ marginBottom: 12 }}>{editError}</div>}
+            <form onSubmit={handleUpdate}>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Full Name</label>
+                  <input className="form-control" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label>Email</label>
+                  <input className="form-control" value={editingUser.email} disabled />
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Designation</label>
+                  <input className="form-control" value={editForm.designation} onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>Department</label>
+                  <select className="form-control" value={editForm.departmentId} onChange={(e) => setEditForm({ ...editForm, departmentId: e.target.value })}>
+                    <option value="">None</option>
+                    {departments.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Employee Type</label>
+                  <select className="form-control" value={editForm.employeeType} onChange={(e) => setEditForm({ ...editForm, employeeType: e.target.value })}>
+                    <option value="STAFF">Staff</option>
+                    <option value="FACULTY">Faculty (LMS Linked)</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Role</label>
+                  <select
+                    className="form-control"
+                    value={editForm.roleIds[0] || ''}
+                    onChange={(e) => setEditForm({ ...editForm, roleIds: e.target.value ? [e.target.value] : [] })}
+                  >
+                    <option value="">Select role...</option>
+                    {roles.map((r) => <option key={r._id} value={r._id}>{r.name} ({r.scope})</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Status</label>
+                  <select className="form-control" value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                    <option value="TRANSFERRED">TRANSFERRED</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Reset Password (Optional)</label>
+                  <input
+                    type="password"
+                    className="form-control"
+                    value={editForm.password}
+                    onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
+                    placeholder="Leave blank to keep unchanged"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>External Platform Link</span>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <select
+                      className="form-control"
+                      style={{ width: 'auto', padding: '4px 8px', fontSize: '0.82rem' }}
+                      value={linkTarget}
+                      onChange={(e) => { setLinkTarget(e.target.value); setEditLinkStatus(''); }}
+                    >
+                      <option value="SALES">Sales (Lead Management)</option>
+                      <option value="LMS">LMS (FA Backend)</option>
+                    </select>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={checkingEditLink} onClick={handleLinkExternal}>
+                      {checkingEditLink ? <><span className="spinner" /> Linking...</> : `Link ${linkTarget === 'LMS' ? 'LMS' : 'Sales'}`}
+                    </button>
+                  </div>
+                </div>
+
+                {(editForm.salesLink?.linked || editForm.lmsLink?.linked) && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                    {editForm.salesLink?.linked && (
+                      <span className="badge badge-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        Sales Linked ({editForm.salesLink.salesRole || 'sales'})
+                        <button
+                          type="button"
+                          onClick={() => setEditForm((prev) => ({ ...prev, salesLink: { linked: false, salesUserId: null, salesEmail: null, salesRole: null, syncedAt: null } }))}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700, padding: 0 }}
+                          title="Unlink Sales"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                    {editForm.lmsLink?.linked && (
+                      <span className="badge badge-green" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        LMS Linked ({editForm.lmsLink.lmsFacultyId || 'ID'})
+                        <button
+                          type="button"
+                          onClick={() => setEditForm((prev) => ({ ...prev, lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null } }))}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700, padding: 0 }}
+                          title="Unlink LMS"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {editLinkStatus && (
+                  <div style={{ fontSize: '0.8rem', marginTop: 6, color: 'var(--text-muted)' }}>
+                    {editLinkStatus}
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-primary" type="submit" disabled={submitting}>
+                  {submitting ? <><span className="spinner" /> Saving...</> : 'Save Changes'}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)} disabled={submitting}>
+                  Cancel
+                </button>
+              </div>
             </form>
           </div>
         </div>
