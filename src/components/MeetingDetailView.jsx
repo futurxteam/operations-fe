@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { EisenhowerBadge, PdcaBadge, StatusBadge } from './Badges';
 
 export default function MeetingDetailView() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { hasPermission } = useAuth();
+  const [showFollowUpModal, setShowFollowUpModal] = useState(false);
+  const [followUpForm, setFollowUpForm] = useState({
+    title: '',
+    date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+    startTime: '10:00',
+    endTime: '11:30',
+    carryMode: 'ALL',
+  });
   const [data, setData] = useState(null);
   const [minutes, setMinutes] = useState([]);
   const [decisions, setDecisions] = useState([]);
@@ -172,8 +181,18 @@ export default function MeetingDetailView() {
     });
   }
 
+  function handleCreateFollowUp(e) {
+    e.preventDefault();
+    runAction('create-follow-up', async () => {
+      const res = await api.post(`/meetings/${id}/follow-up`, followUpForm);
+      setShowFollowUpModal(false);
+      navigate(`/meetings/${res.meeting._id}`);
+    });
+  }
+
   if (!data) return <div className="card"><span className="spinner" style={{ marginRight: 8 }} />Loading meeting workspace...</div>;
-  const { meeting, participants, agendas } = data;
+  const { meeting, participants, agendas, followUpTasks = [] } = data;
+  const trackedTasks = followUpTasks.length ? followUpTasks : meetingTasks;
 
   return (
     <div>
@@ -182,9 +201,37 @@ export default function MeetingDetailView() {
           <h2>{meeting.meetingCode} — {meeting.title}</h2>
           <p>
             {new Date(meeting.date).toLocaleDateString()} ({meeting.startTime}–{meeting.endTime}) • Provider: {meeting.meetingProvider}
+            {meeting.followUpFromMeetingId && (
+              <>
+                {' '}• Follow-Up from{' '}
+                <Link to={`/meetings/${meeting.followUpFromMeetingId._id || meeting.followUpFromMeetingId}`} style={{ color: 'var(--primary)', fontWeight: 600 }}>
+                  {meeting.followUpFromMeetingId.meetingCode || 'Previous Meeting'}
+                </Link>
+              </>
+            )}
           </p>
         </div>
-        <StatusBadge status={meeting.status} />
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {hasPermission('meeting.create') && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setFollowUpForm({
+                  title: `Follow-Up: ${meeting.title}`,
+                  date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+                  startTime: meeting.startTime || '10:00',
+                  endTime: meeting.endTime || '11:30',
+                  carryMode: 'ALL',
+                });
+                setShowFollowUpModal(true);
+              }}
+            >
+              + Follow-Up Meeting
+            </button>
+          )}
+          <StatusBadge status={meeting.status} />
+        </div>
       </div>
 
       {msg && <div className="alert-success">{msg}</div>}
@@ -194,6 +241,7 @@ export default function MeetingDetailView() {
         <button className={`tab-btn ${tab === 'agendas' ? 'active' : ''}`} onClick={() => setTab('agendas')}>Agendas ({agendas.length})</button>
         <button className={`tab-btn ${tab === 'minutes' ? 'active' : ''}`} onClick={() => setTab('minutes')}>Minutes ({minutes.length})</button>
         <button className={`tab-btn ${tab === 'decisions' ? 'active' : ''}`} onClick={() => setTab('decisions')}>Decisions & Action Plans ({decisions.length})</button>
+        <button className={`tab-btn ${tab === 'followup' ? 'active' : ''}`} onClick={() => setTab('followup')}>Action Completion ({trackedTasks.length})</button>
         <button className={`tab-btn ${tab === 'participants' ? 'active' : ''}`} onClick={() => setTab('participants')}>Participants ({participants.length})</button>
       </div>
 
@@ -633,6 +681,111 @@ export default function MeetingDetailView() {
               <button className="btn btn-primary" type="submit" disabled={busyKey === 'generate-task'}>
                 {busyKey === 'generate-task' ? <><span className="spinner" /> Creating...</> : 'Create & Assign Task'}
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {tab === 'followup' && (
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h3>Action Plan &amp; Completion Check</h3>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Tracks completion of action plans created in this meeting or carried over from previous follow-up meetings.
+              </p>
+            </div>
+          </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Task</th>
+                  <th>Owner</th>
+                  <th>Department</th>
+                  <th>PDCA / Priority</th>
+                  <th>Progress</th>
+                  <th>Deadline</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trackedTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="table-empty">No action plan tasks linked to this meeting yet.</td>
+                  </tr>
+                ) : (
+                  trackedTasks.map((t) => (
+                    <tr key={t._id}>
+                      <td><strong>{t.taskCode}</strong></td>
+                      <td>{t.title}</td>
+                      <td>{t.primaryOwnerId?.name || '—'}</td>
+                      <td>{t.departmentId?.name || '—'}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <PdcaBadge stage={t.pdcaStage} />
+                          <EisenhowerBadge quadrant={t.eisenhowerQuadrant} />
+                        </div>
+                      </td>
+                      <td>{t.progressPercent || 0}%</td>
+                      <td>{new Date(t.deadline).toLocaleDateString()}</td>
+                      <td><StatusBadge status={t.status} /></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {showFollowUpModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card">
+            <div className="modal-header">
+              <h3>Create Follow-Up Meeting</h3>
+              <button className="btn btn-secondary btn-sm" disabled={busyKey === 'create-follow-up'} onClick={() => setShowFollowUpModal(false)}>Close</button>
+            </div>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+              Copies agendas, minutes, decisions, and links all action plan tasks from <strong>{meeting.meetingCode}</strong> to the new follow-up meeting to review completion.
+            </p>
+            <form onSubmit={handleCreateFollowUp}>
+              <div className="form-group">
+                <label>Follow-Up Meeting Title</label>
+                <input className="form-control" value={followUpForm.title} onChange={(e) => setFollowUpForm({ ...followUpForm, title: e.target.value })} required />
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Date</label>
+                  <input type="date" className="form-control" value={followUpForm.date} onChange={(e) => setFollowUpForm({ ...followUpForm, date: e.target.value })} required />
+                </div>
+                <div className="form-group">
+                  <label>Agendas to Carry</label>
+                  <select className="form-control" value={followUpForm.carryMode} onChange={(e) => setFollowUpForm({ ...followUpForm, carryMode: e.target.value })}>
+                    <option value="ALL">All Agendas, Minutes &amp; Decisions</option>
+                    <option value="UNRESOLVED">Unresolved / Non-Closed Agendas Only</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Start Time</label>
+                  <input type="time" className="form-control" value={followUpForm.startTime} onChange={(e) => setFollowUpForm({ ...followUpForm, startTime: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>End Time</label>
+                  <input type="time" className="form-control" value={followUpForm.endTime} onChange={(e) => setFollowUpForm({ ...followUpForm, endTime: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-primary" type="submit" disabled={busyKey === 'create-follow-up'}>
+                  {busyKey === 'create-follow-up' ? <><span className="spinner" /> Creating Follow-Up...</> : 'Create Follow-Up Meeting'}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowFollowUpModal(false)} disabled={busyKey === 'create-follow-up'}>
+                  Cancel
+                </button>
+              </div>
             </form>
           </div>
         </div>

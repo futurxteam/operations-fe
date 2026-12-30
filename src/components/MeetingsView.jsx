@@ -151,6 +151,8 @@ const EMPTY_FORM = {
   status: 'SCHEDULED',
   departmentIds: [],
   participantIds: [],
+  initialAgendas: [],
+  sendEmailOnCreate: true,
   description: '',
 };
 
@@ -247,6 +249,14 @@ export default function MeetingsView() {
       } else {
         await api.post('/meetings', {
           ...form,
+          initialAgendas: (form.initialAgendas || [])
+            .filter((a) => a.title && a.title.trim())
+            .map((a) => ({
+              title: a.title.trim(),
+              pdcaStage: a.pdcaStage || 'CHECK',
+              priority: a.priority || 'MEDIUM',
+              expectedOutcome: a.expectedOutcome || '',
+            })),
           recurrence: form.isRecurring ? { frequency: form.frequency, interval: 1 } : null,
         });
       }
@@ -354,6 +364,11 @@ export default function MeetingsView() {
                       </Link>
                       {m.meetingLevel === 'DIRECTORS_MEETING' && (
                         <span className="badge badge-purple" style={{ marginLeft: 6 }}>Directors Meeting</span>
+                      )}
+                      {m.followUpFromMeetingId && (
+                        <span className="badge badge-blue" style={{ marginLeft: 6 }}>
+                          Follow-Up ({m.followUpFromMeetingId.meetingCode || 'Prev'})
+                        </span>
                       )}
                     </td>
                     <td>{m.meetingType.replace(/_/g, ' ')}</td>
@@ -473,6 +488,15 @@ export default function MeetingsView() {
                     />
                     Recurring Meeting ({form.frequency})
                   </label>
+                  <label style={{ marginTop: 8, display: 'block' }}>
+                    <input
+                      type="checkbox"
+                      checked={form.sendEmailOnCreate !== false}
+                      onChange={(e) => setForm({ ...form, sendEmailOnCreate: e.target.checked })}
+                      style={{ marginRight: 8 }}
+                    />
+                    Send email invitation on creation (uncheck to send only configured Settings reminders)
+                  </label>
                 </div>
               )}
 
@@ -496,6 +520,90 @@ export default function MeetingsView() {
                 <label>Description</label>
                 <textarea className="form-control" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               </div>
+
+              {!editingId && (
+                <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                      Initial Agendas (Optional — sent in participant emails)
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          initialAgendas: [
+                            ...(form.initialAgendas || []),
+                            { title: '', pdcaStage: 'CHECK', priority: 'MEDIUM', expectedOutcome: '' },
+                          ],
+                        })
+                      }
+                    >
+                      + Add Agenda
+                    </button>
+                  </div>
+                  {(form.initialAgendas || []).length === 0 ? (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                      No initial agendas added yet. You can add them now or later in the meeting.
+                    </div>
+                  ) : (
+                    (form.initialAgendas || []).map((ag, idx) => (
+                      <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 100px 100px auto', gap: 6, marginBottom: 6, alignItems: 'center' }}>
+                        <input
+                          className="form-control"
+                          placeholder={`Agenda #${idx + 1} title`}
+                          value={ag.title}
+                          onChange={(e) => {
+                            const next = [...form.initialAgendas];
+                            next[idx] = { ...next[idx], title: e.target.value };
+                            setForm({ ...form, initialAgendas: next });
+                          }}
+                        />
+                        <select
+                          className="form-control"
+                          value={ag.pdcaStage}
+                          onChange={(e) => {
+                            const next = [...form.initialAgendas];
+                            next[idx] = { ...next[idx], pdcaStage: e.target.value };
+                            setForm({ ...form, initialAgendas: next });
+                          }}
+                        >
+                          <option value="PLAN">PLAN</option>
+                          <option value="DO">DO</option>
+                          <option value="CHECK">CHECK</option>
+                          <option value="ACT">ACT</option>
+                        </select>
+                        <select
+                          className="form-control"
+                          value={ag.priority}
+                          onChange={(e) => {
+                            const next = [...form.initialAgendas];
+                            next[idx] = { ...next[idx], priority: e.target.value };
+                            setForm({ ...form, initialAgendas: next });
+                          }}
+                        >
+                          <option value="LOW">LOW</option>
+                          <option value="MEDIUM">MEDIUM</option>
+                          <option value="HIGH">HIGH</option>
+                          <option value="CRITICAL">CRITICAL</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => {
+                            const next = form.initialAgendas.filter((_, i) => i !== idx);
+                            setForm({ ...form, initialAgendas: next });
+                          }}
+                          aria-label="Remove agenda"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
 
               <button className="btn btn-primary" type="submit" disabled={submitting}>
                 {submitting ? <><span className="spinner" /> Saving...</> : editingId ? 'Save Changes' : 'Create Meeting'}

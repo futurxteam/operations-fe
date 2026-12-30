@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 const EMAIL_TRIGGER_LIST = [
   { key: 'meetingScheduled', label: 'New Scheduled Meeting → Meeting Participants' },
+  { key: 'recurringMeetingReminder', label: 'Recurring Meeting Advance Alert → Owner Agenda Setup & Participants' },
   { key: 'decisionCreated', label: 'New Decision Recorded → Meeting Participants & Decision Owner' },
   { key: 'minutesApproved', label: 'Minutes Approved → Meeting Participants' },
   { key: 'taskAssigned', label: 'Task Assigned / Reassigned → Owner & Collaborators' },
@@ -29,6 +30,7 @@ export default function SettingsView() {
     enabled: true,
     triggers: DEFAULT_TRIGGERS,
   });
+  const [recurringMeetingLeadDays, setRecurringMeetingLeadDays] = useState(1);
   const [testEmailTo, setTestEmailTo] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
@@ -54,6 +56,9 @@ export default function SettingsView() {
         .get('/organizations/current')
         .then((res) => {
           const ec = res.organization?.settings?.emailConfig;
+          if (res.organization?.settings?.recurringMeetingLeadDays !== undefined) {
+            setRecurringMeetingLeadDays(Number(res.organization.settings.recurringMeetingLeadDays));
+          }
           if (ec) {
             setEmailForm({
               enabled: ec.enabled !== false,
@@ -114,7 +119,10 @@ export default function SettingsView() {
     setErrMsg('');
     try {
       await api.put('/organizations/current', {
-        settings: { emailConfig: emailForm },
+        settings: {
+          emailConfig: emailForm,
+          recurringMeetingLeadDays: Math.max(0, Math.min(14, Number(recurringMeetingLeadDays) || 0)),
+        },
       });
       setMsg('System email notification settings saved.');
     } catch (err) {
@@ -237,6 +245,21 @@ export default function SettingsView() {
             </div>
 
             <form onSubmit={handleSaveEmail}>
+              <div className="form-group" style={{ paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
+                <label>Recurring Meeting Alert &amp; Auto-Create (Days Before)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={14}
+                  className="form-control"
+                  style={{ maxWidth: 140 }}
+                  value={recurringMeetingLeadDays}
+                  onChange={(e) => setRecurringMeetingLeadDays(e.target.value)}
+                />
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  Default is 1 day before. Generates the next recurring meeting ID and emails the owner to set up the agenda.
+                </div>
+              </div>
               <div className="form-group" style={{ paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700 }}>
                   <input
