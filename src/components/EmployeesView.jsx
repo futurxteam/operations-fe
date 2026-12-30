@@ -29,6 +29,7 @@ export default function EmployeesView() {
   const [checkingEditLink, setCheckingEditLink] = useState(false);
   const [editError, setEditError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
     employeeId: '',
     firstName: '',
@@ -45,16 +46,21 @@ export default function EmployeesView() {
   const [checkingLms, setCheckingLms] = useState(false);
 
   async function load(nextPage = page, nextLimit = limit) {
-    const [uRes, dRes, rRes] = await Promise.all([
-      api.get(`/users?page=${nextPage}&limit=${nextLimit}`),
-      api.get('/departments?limit=100'),
-      api.get('/roles?limit=100'),
-    ]);
-    setUsers(uRes.users || []);
-    setTotal(uRes.total || 0);
-    setTotalPages(uRes.totalPages || 1);
-    setDepartments(dRes.departments || []);
-    setRoles(rRes.roles || []);
+    setLoading(true);
+    try {
+      const [uRes, dRes, rRes] = await Promise.all([
+        api.get(`/users?page=${nextPage}&limit=${nextLimit}`),
+        api.get('/departments?limit=100'),
+        api.get('/roles?limit=100'),
+      ]);
+      setUsers(uRes.users || []);
+      setTotal(uRes.total || 0);
+      setTotalPages(uRes.totalPages || 1);
+      setDepartments(dRes.departments || []);
+      setRoles(rRes.roles || []);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -250,7 +256,11 @@ export default function EmployeesView() {
               </tr>
             </thead>
             <tbody>
-              {users.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="table-empty"><span className="spinner" /> Loading employees...</td>
+                </tr>
+              ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="table-empty">No employees found.</td>
                 </tr>

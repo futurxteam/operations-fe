@@ -16,6 +16,7 @@ export default function TasksView() {
   const [filters, setFilters] = useState({ pdcaStage: '', eisenhowerQuadrant: '', status: '' });
   const [showCreate, setShowCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState(null);
   const [form, setForm] = useState({
     title: '',
@@ -31,21 +32,26 @@ export default function TasksView() {
   });
 
   async function load(nextPage = page, nextLimit = limit) {
-    const qs = new URLSearchParams({
-      page: String(nextPage),
-      limit: String(nextLimit),
-      ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
-    }).toString();
-    const [tRes, uRes, dRes] = await Promise.all([
-      api.get(`/tasks?${qs}`),
-      api.get('/users?limit=100'),
-      api.get('/departments?limit=100'),
-    ]);
-    setTasks(tRes.tasks || []);
-    setTotal(tRes.total || 0);
-    setTotalPages(tRes.totalPages || 1);
-    setUsers(uRes.users || []);
-    setDepartments(dRes.departments || []);
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        page: String(nextPage),
+        limit: String(nextLimit),
+        ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
+      }).toString();
+      const [tRes, uRes, dRes] = await Promise.all([
+        api.get(`/tasks?${qs}`),
+        api.get('/users?limit=100'),
+        api.get('/departments?limit=100'),
+      ]);
+      setTasks(tRes.tasks || []);
+      setTotal(tRes.total || 0);
+      setTotalPages(tRes.totalPages || 1);
+      setUsers(uRes.users || []);
+      setDepartments(dRes.departments || []);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -124,7 +130,11 @@ export default function TasksView() {
               </tr>
             </thead>
             <tbody>
-              {tasks.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="table-empty"><span className="spinner" /> Loading tasks...</td>
+                </tr>
+              ) : tasks.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="table-empty">No tasks match the selected filters.</td>
                 </tr>

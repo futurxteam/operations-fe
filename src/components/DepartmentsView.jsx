@@ -13,18 +13,24 @@ export default function DepartmentsView() {
   const [editingDept, setEditingDept] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', code: '', description: '', headUserId: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', code: '', description: '', headUserId: '' });
 
   async function load(nextPage = page, nextLimit = limit) {
-    const [dRes, uRes] = await Promise.all([
-      api.get(`/departments?page=${nextPage}&limit=${nextLimit}`),
-      api.get('/users?limit=100'),
-    ]);
-    setDepartments(dRes.departments || []);
-    setTotal(dRes.total || 0);
-    setTotalPages(dRes.totalPages || 1);
-    setUsers(uRes.users || []);
+    setLoading(true);
+    try {
+      const [dRes, uRes] = await Promise.all([
+        api.get(`/departments?page=${nextPage}&limit=${nextLimit}`),
+        api.get('/users?limit=100'),
+      ]);
+      setDepartments(dRes.departments || []);
+      setTotal(dRes.total || 0);
+      setTotalPages(dRes.totalPages || 1);
+      setUsers(uRes.users || []);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -188,7 +194,11 @@ export default function DepartmentsView() {
               </tr>
             </thead>
             <tbody>
-              {departments.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="table-empty"><span className="spinner" /> Loading departments...</td>
+                </tr>
+              ) : departments.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="table-empty">No departments created yet.</td>
                 </tr>

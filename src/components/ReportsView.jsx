@@ -10,18 +10,24 @@ export default function ReportsView() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [exporting, setExporting] = useState('');
+  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ pdcaStage: '', eisenhowerQuadrant: '', overdue: '' });
 
   async function load(nextPage = page, nextLimit = limit) {
-    const qs = new URLSearchParams({
-      page: String(nextPage),
-      limit: String(nextLimit),
-      ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
-    }).toString();
-    const res = await api.get(`/reports/tasks?${qs}`);
-    setTasks(res.tasks || []);
-    setTotal(res.total || 0);
-    setTotalPages(res.totalPages || 1);
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        page: String(nextPage),
+        limit: String(nextLimit),
+        ...Object.fromEntries(Object.entries(filters).filter(([, v]) => Boolean(v))),
+      }).toString();
+      const res = await api.get(`/reports/tasks?${qs}`);
+      setTasks(res.tasks || []);
+      setTotal(res.total || 0);
+      setTotalPages(res.totalPages || 1);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -99,7 +105,11 @@ export default function ReportsView() {
               </tr>
             </thead>
             <tbody>
-              {tasks.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="table-empty"><span className="spinner" /> Loading reports...</td>
+                </tr>
+              ) : tasks.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="table-empty">No report rows match the selected filters.</td>
                 </tr>

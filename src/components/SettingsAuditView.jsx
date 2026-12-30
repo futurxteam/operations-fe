@@ -12,6 +12,8 @@ export default function SettingsAuditView() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [tab, setTab] = useState('roles');
+  const [loadingRoles, setLoadingRoles] = useState(true);
+  const [loadingLogs, setLoadingLogs] = useState(true);
 
   const [emailForm, setEmailForm] = useState({
     enabled: false,
@@ -30,7 +32,8 @@ export default function SettingsAuditView() {
   const [errMsg, setErrMsg] = useState('');
 
   useEffect(() => {
-    api.get('/roles?limit=100').then((r) => setRoles(r.roles || [])).catch(() => {});
+    setLoadingRoles(true);
+    api.get('/roles?limit=100').then((r) => setRoles(r.roles || [])).catch(() => {}).finally(() => setLoadingRoles(false));
     if (hasPermission('organization.manage')) {
       api
         .get('/organizations/current')
@@ -54,6 +57,7 @@ export default function SettingsAuditView() {
   }, []);
 
   useEffect(() => {
+    setLoadingLogs(true);
     api
       .get(`/audit?page=${page}&limit=${limit}`)
       .then((l) => {
@@ -61,7 +65,8 @@ export default function SettingsAuditView() {
         setTotal(l.total || 0);
         setTotalPages(l.totalPages || 1);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingLogs(false));
   }, [page, limit]);
 
   async function handleSaveEmail(e) {
@@ -127,7 +132,11 @@ export default function SettingsAuditView() {
                 </tr>
               </thead>
               <tbody>
-                {roles.length === 0 ? (
+                {loadingRoles ? (
+                  <tr>
+                    <td colSpan={3} className="table-empty"><span className="spinner" /> Loading roles...</td>
+                  </tr>
+                ) : roles.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="table-empty">No roles found.</td>
                   </tr>
@@ -260,7 +269,11 @@ export default function SettingsAuditView() {
                 </tr>
               </thead>
               <tbody>
-                {logs.length === 0 ? (
+                {loadingLogs ? (
+                  <tr>
+                    <td colSpan={4} className="table-empty"><span className="spinner" /> Loading audit logs...</td>
+                  </tr>
+                ) : logs.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="table-empty">No audit logs found.</td>
                   </tr>

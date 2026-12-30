@@ -16,17 +16,23 @@ export default function HandoverView() {
   const [reason, setReason] = useState('Role Transition');
   const [deactivateFromUser, setDeactivateFromUser] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
 
   async function load(nextPage = page, nextLimit = limit) {
-    const [uRes, hRes] = await Promise.all([
-      api.get('/users?limit=100'),
-      api.get(`/handovers?page=${nextPage}&limit=${nextLimit}`),
-    ]);
-    setUsers(uRes.users || []);
-    setHandovers(hRes.handovers || []);
-    setTotal(hRes.total || 0);
-    setTotalPages(hRes.totalPages || 1);
+    setLoading(true);
+    try {
+      const [uRes, hRes] = await Promise.all([
+        api.get('/users?limit=100'),
+        api.get(`/handovers?page=${nextPage}&limit=${nextLimit}`),
+      ]);
+      setUsers(uRes.users || []);
+      setHandovers(hRes.handovers || []);
+      setTotal(hRes.total || 0);
+      setTotalPages(hRes.totalPages || 1);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -152,7 +158,11 @@ export default function HandoverView() {
               </tr>
             </thead>
             <tbody>
-              {handovers.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="table-empty"><span className="spinner" /> Loading handover history...</td>
+                </tr>
+              ) : handovers.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="table-empty">No handover records yet.</td>
                 </tr>

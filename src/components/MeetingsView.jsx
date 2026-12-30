@@ -162,19 +162,25 @@ export default function MeetingsView() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY_FORM);
 
   async function load(nextPage = page, nextLimit = limit) {
-    const [mRes, dRes, uRes] = await Promise.all([
-      api.get(`/meetings?page=${nextPage}&limit=${nextLimit}`),
-      api.get('/departments?limit=100'),
-      api.get('/users?limit=100'),
-    ]);
-    setMeetings(mRes.meetings || []);
-    setTotal(mRes.total || 0);
-    setTotalPages(mRes.totalPages || 1);
-    setDepartments(dRes.departments || []);
-    setUsers(uRes.users || []);
+    setLoading(true);
+    try {
+      const [mRes, dRes, uRes] = await Promise.all([
+        api.get(`/meetings?page=${nextPage}&limit=${nextLimit}`),
+        api.get('/departments?limit=100'),
+        api.get('/users?limit=100'),
+      ]);
+      setMeetings(mRes.meetings || []);
+      setTotal(mRes.total || 0);
+      setTotalPages(mRes.totalPages || 1);
+      setDepartments(dRes.departments || []);
+      setUsers(uRes.users || []);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -287,7 +293,11 @@ export default function MeetingsView() {
               </tr>
             </thead>
             <tbody>
-              {meetings.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={canEdit ? 8 : 7} className="table-empty"><span className="spinner" /> Loading meetings...</td>
+                </tr>
+              ) : meetings.length === 0 ? (
                 <tr>
                   <td colSpan={canEdit ? 8 : 7} className="table-empty">No meetings scheduled yet.</td>
                 </tr>
