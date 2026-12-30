@@ -168,6 +168,8 @@ export default function MeetingsView() {
   const [users, setUsers] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [statusEditId, setStatusEditId] = useState(null);
   const [statusBusyId, setStatusBusyId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -209,11 +211,27 @@ export default function MeetingsView() {
 
   function openCreate() {
     setEditingId(null);
+    setConfirmDelete(false);
     setForm({ ...EMPTY_FORM, date: new Date().toISOString().slice(0, 10) });
     setShowModal(true);
   }
 
+  async function handleDeleteMeeting() {
+    if (!editingId) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/meetings/${editingId}`);
+      setShowModal(false);
+      setEditingId(null);
+      setConfirmDelete(false);
+      await load();
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function openEdit(meeting) {
+    setConfirmDelete(false);
     const res = await api.get(`/meetings/${meeting._id}`);
     const m = res.meeting || meeting;
     const pIds = (res.participants || []).map((p) => p.userId?._id || p.userId).filter(Boolean);
@@ -441,8 +459,14 @@ export default function MeetingsView() {
       </div>
 
       {showModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
+        <div
+          className={editingId ? 'drawer-backdrop' : 'modal-backdrop'}
+          onClick={() => editingId && !submitting && !deleting && setShowModal(false)}
+        >
+          <div
+            className={editingId ? 'drawer-panel' : 'modal-card'}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <h3>{editingId ? 'Edit Meeting' : 'Schedule New Meeting'}</h3>
               <button className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>Close</button>
@@ -646,10 +670,43 @@ export default function MeetingsView() {
                 </div>
               )}
 
-              <button className="btn btn-primary" type="submit" disabled={submitting}>
+              <button className="btn btn-primary" type="submit" disabled={submitting || deleting}>
                 {submitting ? <><span className="spinner" /> Saving...</> : editingId ? 'Save Changes' : 'Create Meeting'}
               </button>
             </form>
+
+            {editingId && (
+              <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+                <h4 style={{ marginBottom: 8, color: 'var(--danger)' }}>Meeting Management</h4>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+                  Permanently delete this meeting along with its agendas, minutes, and decisions.
+                </p>
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    disabled={submitting || deleting}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    Delete Meeting
+                  </button>
+                ) : (
+                  <div style={{ padding: 12, borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca' }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#991b1b', marginBottom: 10 }}>
+                      Confirm deleting "{form.title}"?
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button type="button" className="btn btn-danger btn-sm" disabled={deleting} onClick={handleDeleteMeeting}>
+                        {deleting ? <><span className="spinner" /> Deleting...</> : 'Confirm Delete'}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

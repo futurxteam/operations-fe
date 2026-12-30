@@ -13,6 +13,8 @@ export default function DepartmentsView() {
   const [editingDept, setEditingDept] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', code: '', description: '', headUserId: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', code: '', description: '', headUserId: '' });
@@ -56,6 +58,7 @@ export default function DepartmentsView() {
   function startEdit(dept) {
     setShowCreate(false);
     setError('');
+    setConfirmDelete(false);
     setEditingDept(dept);
     setEditForm({
       name: dept.name || '',
@@ -63,6 +66,22 @@ export default function DepartmentsView() {
       description: dept.description || '',
       headUserId: dept.headUserId?._id || dept.headUserId || '',
     });
+  }
+
+  async function handleDelete() {
+    if (!editingDept) return;
+    setError('');
+    setDeleting(true);
+    try {
+      await api.delete(`/departments/${editingDept._id}`);
+      setEditingDept(null);
+      setConfirmDelete(false);
+      await load();
+    } catch (err) {
+      setError(err.message || 'Failed to delete department');
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function handleUpdate(e) {
@@ -140,13 +159,13 @@ export default function DepartmentsView() {
       )}
 
       {editingDept && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <h3>Edit Department — {editingDept.code}</h3>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingDept(null)}>Cancel</button>
-          </div>
-          <form onSubmit={handleUpdate}>
-            <div className="grid-2">
+        <div className="drawer-backdrop" onClick={() => !submitting && !deleting && setEditingDept(null)}>
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Edit Department — {editingDept.code}</h3>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingDept(null)}>Close</button>
+            </div>
+            <form onSubmit={handleUpdate}>
               <div className="form-group">
                 <label>Department Name</label>
                 <input className="form-control" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} required />
@@ -155,8 +174,6 @@ export default function DepartmentsView() {
                 <label>Code</label>
                 <input className="form-control" value={editForm.code} onChange={(e) => setEditForm({ ...editForm, code: e.target.value })} required />
               </div>
-            </div>
-            <div className="grid-2">
               <div className="form-group">
                 <label>Description</label>
                 <input className="form-control" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} placeholder="Optional description" />
@@ -168,16 +185,47 @@ export default function DepartmentsView() {
                   {users.map((u) => <option key={u._id} value={u._id}>{u.name} ({u.designation || u.email})</option>)}
                 </select>
               </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-primary" type="submit" disabled={submitting || deleting}>
+                  {submitting ? <><span className="spinner" /> Saving...</> : 'Save Changes'}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditingDept(null)} disabled={submitting || deleting}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+
+            <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+              <h4 style={{ marginBottom: 8, color: 'var(--danger)' }}>Department Management</h4>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+                Deleting this department will unassign its members from this department.
+              </p>
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={submitting || deleting}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  Delete Department
+                </button>
+              ) : (
+                <div style={{ padding: 12, borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#991b1b', marginBottom: 10 }}>
+                    Confirm deleting {editingDept.name} ({editingDept.code})?
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="btn btn-danger btn-sm" disabled={deleting} onClick={handleDelete}>
+                      {deleting ? <><span className="spinner" /> Deleting...</> : 'Confirm Delete'}
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn btn-primary" type="submit" disabled={submitting}>
-                {submitting ? <><span className="spinner" /> Saving...</> : 'Save Changes'}
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditingDept(null)} disabled={submitting}>
-                Cancel
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
       )}
 
