@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { PdcaBadge, EisenhowerBadge, StatusBadge } from '../components/Badges';
 
 export default function EmployeeDashboard() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [portal, setPortal] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [progressForm, setProgressForm] = useState({ progressPercent: '0', status: 'IN_PROGRESS', comment: '', blockers: '' });
@@ -22,6 +24,22 @@ export default function EmployeeDashboard() {
   useEffect(() => {
     loadPortal();
   }, []);
+
+  useEffect(() => {
+    const taskId = searchParams.get('taskId');
+    if (!taskId || !portal?.assignedTasks) return;
+    const match = portal.assignedTasks.find((t) => String(t._id) === String(taskId));
+    if (match && match.status !== 'COMPLETED') {
+      setSelectedTask(match);
+      setProgressForm({
+        progressPercent: String(match.progressPercent ?? 0),
+        status: match.status === 'NOT_STARTED' ? 'IN_PROGRESS' : match.status,
+        comment: '',
+        blockers: '',
+      });
+    }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, portal]);
 
   async function handleProgressUpdate(e) {
     e.preventDefault();

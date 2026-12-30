@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { EisenhowerBadge, StatusBadge } from './Badges';
 
 const QUADRANT_META = {
@@ -11,6 +12,7 @@ const QUADRANT_META = {
 };
 
 export default function EisenhowerView() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [dist, setDist] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -60,10 +62,12 @@ export default function EisenhowerView() {
               {qTasks.length === 0 ? (
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>No tasks in {q}.</p>
               ) : (
-                qTasks.map((t) => (
+                qTasks.map((t) => {
+                  const isMyTask = String(t.primaryOwnerId?._id || t.primaryOwnerId) === String(user?._id);
+                  return (
                   <div
                     key={t._id}
-                    onClick={() => navigate(`/tasks?taskId=${t._id}`)}
+                    onClick={() => navigate(isMyTask ? `/my-portal?taskId=${t._id}` : `/tasks?taskId=${t._id}`)}
                     style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }}
                   >
                     <div>
@@ -72,7 +76,8 @@ export default function EisenhowerView() {
                     </div>
                     <StatusBadge status={t.status} />
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
           );
