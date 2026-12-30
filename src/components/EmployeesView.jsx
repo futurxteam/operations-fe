@@ -35,6 +35,8 @@ export default function EmployeesView() {
   const [editLinkStatus, setEditLinkStatus] = useState('');
   const [checkingEditLink, setCheckingEditLink] = useState(false);
   const [editError, setEditError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({
@@ -136,6 +138,7 @@ export default function EmployeesView() {
   function startEdit(u) {
     setEditingUser(u);
     setEditError('');
+    setConfirmDelete(false);
     setLinkTarget(u.employeeType === 'FACULTY' ? 'LMS' : 'SALES');
     setEditLinkStatus('');
     const parts = String(u.name || '').trim().split(/\s+/);
@@ -236,6 +239,22 @@ export default function EmployeesView() {
     }
   }
 
+  async function handleDeleteUser() {
+    if (!editingUser) return;
+    setEditError('');
+    setDeleting(true);
+    try {
+      await api.delete(`/users/${editingUser._id}`);
+      setEditingUser(null);
+      setConfirmDelete(false);
+      await load();
+    } catch (err) {
+      setEditError(err.message || 'Failed to delete account');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -275,7 +294,7 @@ export default function EmployeesView() {
                 users.map((u) => {
                   const userIsAdmin = Boolean(u.isSystemAdmin || (u.roleIds || []).some(isRoleAdmin));
                   return (
-                    <tr key={u._id}>
+                    <tr key={u._id} style={{ cursor: 'pointer' }} onClick={() => startEdit(u)}>
                       <td><strong>{u.employeeId}</strong></td>
                       <td>{u.name}</td>
                       <td>{u.email}</td>
@@ -298,7 +317,7 @@ export default function EmployeesView() {
                       <td>{u.departmentId?.name || '—'}</td>
                       <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
                       <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(u)}>
                           Edit
                         </button>
@@ -417,10 +436,10 @@ export default function EmployeesView() {
       )}
 
       {editingUser && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
+        <div className="drawer-backdrop" onClick={() => !submitting && !deleting && setEditingUser(null)}>
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Edit Employee — {editingUser.employeeId}</h3>
+              <h3>Employee Details — {editingUser.employeeId}</h3>
               <button className="btn btn-secondary btn-sm" onClick={() => setEditingUser(null)}>Close</button>
             </div>
             {editError && <div className="alert-error" style={{ marginBottom: 12 }}>{editError}</div>}
@@ -563,14 +582,55 @@ export default function EmployeesView() {
               </div>
 
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn btn-primary" type="submit" disabled={submitting}>
+                <button className="btn btn-primary" type="submit" disabled={submitting || deleting}>
                   {submitting ? <><span className="spinner" /> Saving...</> : 'Save Changes'}
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)} disabled={submitting}>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)} disabled={submitting || deleting}>
                   Cancel
                 </button>
               </div>
             </form>
+
+            <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
+              <h4 style={{ marginBottom: 8, color: 'var(--danger)' }}>Account Management</h4>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+                Permanently delete this user account from the system. This action cannot be undone.
+              </p>
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={submitting || deleting}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  Delete Account
+                </button>
+              ) : (
+                <div style={{ padding: 12, borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#991b1b', marginBottom: 10 }}>
+                    Confirm deleting {editingUser.name} ({editingUser.email})?
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      disabled={deleting}
+                      onClick={handleDeleteUser}
+                    >
+                      {deleting ? <><span className="spinner" /> Deleting...</> : 'Confirm Delete'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={deleting}
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
