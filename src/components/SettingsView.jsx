@@ -34,6 +34,9 @@ export default function SettingsView() {
   const [testEmailTo, setTestEmailTo] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
+  const [hikForm, setHikForm] = useState({ token: '', tokenExpiresAt: '' });
+  const [savingHik, setSavingHik] = useState(false);
+  const [generatingHik, setGeneratingHik] = useState(false);
 
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
@@ -55,6 +58,13 @@ export default function SettingsView() {
       api
         .get('/organizations/current')
         .then((res) => {
+          const hc = res.organization?.settings?.hikConnectConfig;
+          if (hc) {
+            setHikForm({
+              token: hc.token || '',
+              tokenExpiresAt: hc.tokenExpiresAt ? new Date(hc.tokenExpiresAt).toISOString().slice(0, 16) : '',
+            });
+          }
           const ec = res.organization?.settings?.emailConfig;
           if (res.organization?.settings?.recurringMeetingLeadDays !== undefined) {
             setRecurringMeetingLeadDays(Number(res.organization.settings.recurringMeetingLeadDays));
@@ -143,6 +153,46 @@ export default function SettingsView() {
       setErrMsg(err.message || 'Failed to send test email');
     } finally {
       setTestingEmail(false);
+    }
+  }
+
+  async function handleSaveHik(e) {
+    e.preventDefault();
+    setSavingHik(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.put('/organizations/current', {
+        settings: {
+          hikConnectConfig: {
+            token: hikForm.token.trim(),
+            tokenExpiresAt: hikForm.tokenExpiresAt ? new Date(hikForm.tokenExpiresAt).toISOString() : null,
+          },
+        },
+      });
+      setMsg('Hik-Connect attendance token & expiry saved.');
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to save Hik-Connect settings');
+    } finally {
+      setSavingHik(false);
+    }
+  }
+
+  async function handleGenerateHikToken() {
+    setGeneratingHik(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      const res = await api.post('/attendance/token/generate', {});
+      setHikForm({
+        token: res.token || '',
+        tokenExpiresAt: res.tokenExpiresAt ? new Date(res.tokenExpiresAt).toISOString().slice(0, 16) : '',
+      });
+      setMsg(res.message || 'Hik-Connect token generated and saved.');
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to generate Hik-Connect token');
+    } finally {
+      setGeneratingHik(false);
     }
   }
 
@@ -316,22 +366,78 @@ export default function SettingsView() {
             </form>
           </div>
 
-          <div className="card">
-            <h3 style={{ marginBottom: 12 }}>Send Test Email</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="card">
+              <h3 style={{ marginBottom: 12 }}>Send Test Email</h3>
 
-            <div className="form-group">
-              <label>Recipient Email (Optional)</label>
-              <input
-                type="email"
-                className="form-control"
-                placeholder="recipient@company.com"
-                value={testEmailTo}
-                onChange={(e) => setTestEmailTo(e.target.value)}
-              />
+              <div className="form-group">
+                <label>Recipient Email (Optional)</label>
+                <input
+                  type="email"
+                  className="form-control"
+                  placeholder="recipient@company.com"
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                />
+              </div>
+              <button type="button" className="btn btn-secondary" disabled={testingEmail} onClick={handleSendTestEmail}>
+                {testingEmail ? <><span className="spinner" /> Sending...</> : 'Send Test Email'}
+              </button>
             </div>
-            <button type="button" className="btn btn-secondary" disabled={testingEmail} onClick={handleSendTestEmail}>
-              {testingEmail ? <><span className="spinner" /> Sending...</> : 'Send Test Email'}
-            </button>
+
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                <h3>HikCentral Connect Attendance Token</h3>
+                {hikForm.token ? (
+                  hikForm.tokenExpiresAt && new Date(hikForm.tokenExpiresAt).getTime() <= Date.now() ? (
+                    <span className="badge badge-red">Expired</span>
+                  ) : (
+                    <span className="badge badge-green">
+                      {hikForm.tokenExpiresAt
+                        ? `Valid till ${new Date(hikForm.tokenExpiresAt).toLocaleString()}`
+                        : 'Token Saved'}
+                    </span>
+                  )
+                ) : (
+                  <span className="badge badge-slate">Not Configured</span>
+                )}
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={generatingHik || savingHik}
+                  onClick={handleGenerateHikToken}
+                >
+                  {generatingHik ? <><span className="spinner" /> Generating Token...</> : 'Generate New Token'}
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveHik}>
+                <div className="form-group">
+                  <label>Access Token</label>
+                  <input
+                    className="form-control"
+                    placeholder="hcc...."
+                    value={hikForm.token}
+                    onChange={(e) => setHikForm({ ...hikForm, token: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Valid Till (Expiry Date &amp; Time)</label>
+                  <input
+                    type="datetime-local"
+                    className="form-control"
+                    value={hikForm.tokenExpiresAt}
+                    onChange={(e) => setHikForm({ ...hikForm, tokenExpiresAt: e.target.value })}
+                  />
+                </div>
+                <button type="submit" className="btn btn-secondary" disabled={savingHik || generatingHik}>
+                  {savingHik ? <><span className="spinner" /> Saving...</> : 'Save Token & Expiry'}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}

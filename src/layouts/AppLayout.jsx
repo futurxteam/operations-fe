@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Users,
   Building2,
+  Clock,
   ArrowLeftRight,
   FileBarChart,
   ShieldCheck,
@@ -107,6 +108,11 @@ export default function AppLayout() {
           {hasPermission('employee.manage') && (
             <NavLink to="/employees" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Users size={17} /> Employees
+            </NavLink>
+          )}
+          {(hasPermission('employee.manage') || hasPermission('organization.manage')) && (
+            <NavLink to="/attendance" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Clock size={17} /> Employee Attendance
             </NavLink>
           )}
           {hasPermission('department.manage') && (

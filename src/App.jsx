@@ -10,6 +10,7 @@ import MeetingDetailView from './components/MeetingDetailView';
 import TasksView from './components/TasksView';
 import EisenhowerView from './components/EisenhowerView';
 import EmployeesView from './components/EmployeesView';
+import AttendanceView from './components/AttendanceView';
 import DepartmentsView from './components/DepartmentsView';
 import HandoverView from './components/HandoverView';
 import ReportsView from './components/ReportsView';
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="eisenhower" element={<EisenhowerView />} />
             <Route path="reviews" element={<ReviewerDashboard />} />
             <Route path="employees" element={<EmployeesView />} />
+            <Route path="attendance" element={<AttendanceView />} />
             <Route path="departments" element={<DepartmentsView />} />
             <Route path="handover" element={<HandoverView />} />
             <Route path="reports" element={<ReportsView />} />
