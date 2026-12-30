@@ -47,7 +47,7 @@ export default function SettingsView() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     if (isAdmin) {
       api
@@ -61,7 +61,7 @@ export default function SettingsView() {
             });
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [isAdmin]);
 
@@ -235,9 +235,7 @@ export default function SettingsView() {
                 {emailForm.enabled ? 'System Email: ENABLED' : 'System Email: DISABLED'}
               </span>
             </div>
-            <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)', marginBottom: 14 }}>
-              SMTP credentials are configured via server <code>.env</code>. Use the switches below to enable or disable system-wide emails and individual email types.
-            </p>
+
             <form onSubmit={handleSaveEmail}>
               <div className="form-group" style={{ paddingBottom: 10, borderBottom: '1px solid var(--border)' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700 }}>
@@ -291,9 +289,7 @@ export default function SettingsView() {
 
           <div className="card">
             <h3 style={{ marginBottom: 12 }}>Send Test Email</h3>
-            <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)', marginBottom: 14 }}>
-              Test your server <code>.env</code> Gmail/SMTP configuration. Leave blank to send to your own account email.
-            </p>
+
             <div className="form-group">
               <label>Recipient Email (Optional)</label>
               <input
