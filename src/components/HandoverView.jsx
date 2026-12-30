@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from './Badges';
 import PaginationBar from './PaginationBar';
 
 export default function HandoverView() {
+  const { user, hasPermission } = useAuth();
+  const isOrgAdmin = Boolean(user?.isSystemAdmin || user?.scope === 'ORG' || hasPermission('employee.manage'));
+  const canHandover = isOrgAdmin || hasPermission('employee.handover');
   const [users, setUsers] = useState([]);
   const [handovers, setHandovers] = useState([]);
   const [page, setPage] = useState(1);
@@ -20,13 +24,32 @@ export default function HandoverView() {
   const [msg, setMsg] = useState('');
 
   async function load(nextPage = page, nextLimit = limit) {
+    if (!canHandover) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const [uRes, hRes] = await Promise.all([
+      const [uRes, hRes, dRes] = await Promise.all([
         api.get('/users?limit=100'),
         api.get(`/handovers?page=${nextPage}&limit=${nextLimit}`),
+        isOrgAdmin ? Promise.resolve({ departments: [] }) : api.get('/departments?limit=100'),
       ]);
-      setUsers(uRes.users || []);
+      const allUsers = uRes.users || [];
+      if (isOrgAdmin) {
+        setUsers(allUsers);
+      } else {
+        const allowedDeptIds = new Set((dRes.departments || []).map((d) => String(d._id)));
+        if (user?.departmentId) {
+          allowedDeptIds.add(String(user.departmentId._id || user.departmentId));
+        }
+        setUsers(
+          allUsers.filter((u) => {
+            const uDept = String(u.departmentId?._id || u.departmentId || '');
+            return uDept && allowedDeptIds.has(uDept);
+          })
+        );
+      }
       setHandovers(hRes.handovers || []);
       setTotal(hRes.total || 0);
       setTotalPages(hRes.totalPages || 1);
@@ -69,6 +92,17 @@ export default function HandoverView() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (!canHandover) {
+    return (
+      <div className="card">
+        <h3>Access Restricted</h3>
+        <p style={{ color: 'var(--text-muted)', marginTop: 6 }}>
+          Only Administrators and Department Heads can perform employee task handovers.
+        </p>
+      </div>
+    );
   }
 
   return (

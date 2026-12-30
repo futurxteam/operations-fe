@@ -5,7 +5,7 @@ import { PdcaBadge, EisenhowerBadge, StatusBadge } from '../components/Badges';
 export default function EmployeeDashboard() {
   const [portal, setPortal] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
-  const [progressForm, setProgressForm] = useState({ progressPercent: 0, status: 'IN_PROGRESS', comment: '', blockers: '' });
+  const [progressForm, setProgressForm] = useState({ progressPercent: '0', status: 'IN_PROGRESS', comment: '', blockers: '' });
 
   const [reviewModalTask, setReviewModalTask] = useState(null);
   const [submitNotes, setSubmitNotes] = useState('');
@@ -28,7 +28,8 @@ export default function EmployeeDashboard() {
     setBusyKey('update');
     setErrMsg('');
     try {
-      await api.post(`/tasks/${selectedTask._id}/updates`, progressForm);
+      const pct = Math.max(0, Math.min(100, Number(progressForm.progressPercent || 0)));
+      await api.post(`/tasks/${selectedTask._id}/updates`, { ...progressForm, progressPercent: pct });
       setMessage('Progress updated.');
       setSelectedTask(null);
       await loadPortal();
@@ -153,7 +154,7 @@ export default function EmployeeDashboard() {
                           onClick={() => {
                             setSelectedTask(t);
                             setProgressForm({
-                              progressPercent: t.progressPercent,
+                              progressPercent: String(t.progressPercent ?? 0),
                               status: t.status === 'NOT_STARTED' ? 'IN_PROGRESS' : t.status,
                               comment: '',
                               blockers: '',
@@ -162,7 +163,7 @@ export default function EmployeeDashboard() {
                         >
                           Update
                         </button>
-                        {t.status !== 'SUBMITTED_FOR_REVIEW' && (
+                        {t.status !== 'SUBMITTED_FOR_REVIEW' && Number(t.progressPercent || 0) >= 100 && (
                           <button
                             className="btn btn-primary btn-sm"
                             onClick={() => {
@@ -233,7 +234,7 @@ export default function EmployeeDashboard() {
                   max={100}
                   className="form-control"
                   value={progressForm.progressPercent}
-                  onChange={(e) => setProgressForm({ ...progressForm, progressPercent: Number(e.target.value) })}
+                  onChange={(e) => setProgressForm({ ...progressForm, progressPercent: e.target.value })}
                 />
               </div>
               <div className="form-group">

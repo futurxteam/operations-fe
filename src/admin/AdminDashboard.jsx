@@ -5,7 +5,14 @@ import { useAuth } from '../context/AuthContext';
 import { PdcaBadge, StatusBadge } from '../components/Badges';
 
 export default function AdminDashboard() {
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canViewAudit = hasPermission('audit.view');
+  const canViewDeptPerf =
+    hasPermission('department.view_all') ||
+    hasPermission('report.department') ||
+    user?.isSystemAdmin ||
+    user?.scope === 'ORG' ||
+    user?.scope === 'DEPARTMENT';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -105,47 +112,53 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="grid-2">
-        <div className="card">
-          <h3 style={{ marginBottom: 14 }}>Department Performance</h3>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Department</th>
-                  <th>Total</th>
-                  <th>Completed</th>
-                  <th>Overdue</th>
-                  <th>Rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data.tasksByDepartment || []).map((d) => (
-                  <tr key={d.departmentId}>
-                    <td><strong>{d.name}</strong> ({d.code})</td>
-                    <td>{d.totalTasks}</td>
-                    <td>{d.completedTasks}</td>
-                    <td style={{ color: d.overdueTasks > 0 ? 'var(--danger)' : 'inherit' }}>{d.overdueTasks}</td>
-                    <td>{d.completionRate}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="card">
-          <h3 style={{ marginBottom: 14 }}>Recent Audit Activity</h3>
-          {(data.recentActivities || []).map((a) => (
-            <div key={a._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: '0.84rem' }}>
-              <strong>{a.actorId?.name || 'System'}</strong> — {a.action.replace(/_/g, ' ')} ({a.entityType})
-              <span style={{ float: 'right', color: 'var(--text-muted)' }}>
-                {new Date(a.createdAt).toLocaleString()}
-              </span>
+      {(canViewDeptPerf || canViewAudit) && (
+        <div className={canViewDeptPerf && canViewAudit ? 'grid-2' : ''}>
+          {canViewDeptPerf && (
+            <div className="card">
+              <h3 style={{ marginBottom: 14 }}>Department Performance</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Department</th>
+                      <th>Total</th>
+                      <th>Completed</th>
+                      <th>Overdue</th>
+                      <th>Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.tasksByDepartment || []).map((d) => (
+                      <tr key={d.departmentId}>
+                        <td><strong>{d.name}</strong> ({d.code})</td>
+                        <td>{d.totalTasks}</td>
+                        <td>{d.completedTasks}</td>
+                        <td style={{ color: d.overdueTasks > 0 ? 'var(--danger)' : 'inherit' }}>{d.overdueTasks}</td>
+                        <td>{d.completionRate}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          ))}
+          )}
+
+          {canViewAudit && (
+            <div className="card">
+              <h3 style={{ marginBottom: 14 }}>Recent Audit Activity</h3>
+              {(data.recentActivities || []).map((a) => (
+                <div key={a._id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: '0.84rem' }}>
+                  <strong>{a.actorId?.name || 'System'}</strong> — {a.action.replace(/_/g, ' ')} ({a.entityType})
+                  <span style={{ float: 'right', color: 'var(--text-muted)' }}>
+                    {new Date(a.createdAt).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
