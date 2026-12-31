@@ -25,7 +25,7 @@ import SettingsView from './components/SettingsView';
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading PDCA...</div>;
+  if (loading) return <div style={{ padding: 40, textAlign: 'center' }}>Loading ...</div>;
   if (!user) {
     const redirect = encodeURIComponent(`${location.pathname}${location.search}`);
     return <Navigate to={`/login?redirect=${redirect}`} replace />;
