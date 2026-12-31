@@ -49,8 +49,8 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
         if (cancelled) return;
         setSession(res);
 
-        // Public meet.jit.si blocks iframe embedding via X-Frame-Options/CSP; use direct launch for meet.jit.si
-        if (res.domain === 'meet.jit.si') {
+        // Public Jitsi servers (meet.jit.si, meet.ffmuc.net) enforce frame-ancestors CSP that blocks third-party iframes
+        if (['meet.jit.si', 'meet.ffmuc.net'].includes(res.domain)) {
           setLoading(false);
           return;
         }
@@ -116,7 +116,7 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
     window.open(session.externalUrl, `jitsi_${meeting._id}`, 'width=1100,height=720,noopener,noreferrer');
   }
 
-  const isPublicJitsi = session?.domain === 'meet.jit.si';
+  const isPublicJitsi = ['meet.jit.si', 'meet.ffmuc.net'].includes(session?.domain);
 
   return (
     <div
@@ -205,7 +205,7 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
               Ready to join on {session.domain}
             </div>
             <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-              <code>meet.jit.si</code> blocks inline iframe embedding in browsers for security. Click <strong>Launch Meeting Window</strong> to open the video call alongside your meeting workspace.
+              Public Jitsi servers (<code>{session.domain}</code>) block inline iframe embedding via CSP. Click <strong>Launch Meeting Window</strong> to open the video call alongside your meeting workspace.
             </div>
           </div>
           <button type="button" className="btn btn-primary" onClick={openJitsiWindow}>
