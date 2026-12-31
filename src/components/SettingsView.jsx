@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, CalendarClock, Clock, KeyRound, Mail, Send, Wallet } from 'lucide-react';
+import { Bell, CalendarClock, Clock, KeyRound, Mail, Send, Video, Wallet } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 
@@ -58,6 +58,13 @@ export default function SettingsView() {
   });
   const [savingPayroll, setSavingPayroll] = useState(false);
 
+  const [videoForm, setVideoForm] = useState({
+    turnUrls: '',
+    turnUsername: '',
+    turnCredential: '',
+  });
+  const [savingVideo, setSavingVideo] = useState(false);
+
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
 
@@ -94,6 +101,13 @@ export default function SettingsView() {
               tokenExpiresAt: s.hikConnectConfig.tokenExpiresAt
                 ? new Date(s.hikConnectConfig.tokenExpiresAt).toISOString().slice(0, 16)
                 : '',
+            });
+          }
+          if (s.videoConfig) {
+            setVideoForm({
+              turnUrls: s.videoConfig.turnUrls || '',
+              turnUsername: s.videoConfig.turnUsername || '',
+              turnCredential: s.videoConfig.turnCredential || '',
             });
           }
           if (s.attendanceSla) {
@@ -298,6 +312,30 @@ export default function SettingsView() {
     }
   }
 
+  async function handleSaveVideo(e) {
+    e.preventDefault();
+    setSavingVideo(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.put('/organizations/current', {
+        settings: {
+          videoConfig: {
+            turnUrls: videoForm.turnUrls.trim(),
+            turnUsername: videoForm.turnUsername.trim(),
+            turnCredential: videoForm.turnCredential.trim(),
+          },
+        },
+      });
+      setMsg('Video Conferencing TURN server settings saved.');
+      setActiveModal(null);
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to save TURN settings');
+    } finally {
+      setSavingVideo(false);
+    }
+  }
+
   const hikStatusText = hikForm.token
     ? hikForm.tokenExpiresAt && new Date(hikForm.tokenExpiresAt).getTime() <= Date.now()
       ? 'Expired'
@@ -364,6 +402,14 @@ export default function SettingsView() {
             subtitle: `${payrollForm.cycleStartDay}th–${payrollForm.cycleEndDay}th • ${payrollForm.allowedPaidLeaves} Paid Leave(s)`,
             badge: `${payrollForm.halfDaySalaryPercent}% Half-Day`,
             badgeCls: 'badge-purple',
+          },
+          {
+            key: 'videoTurn',
+            icon: Video,
+            title: 'Video TURN Relay',
+            subtitle: videoForm.turnUrls ? 'Custom TURN configured' : 'STUN only (add TURN for NAT)',
+            badge: videoForm.turnUrls ? 'Configured' : 'Optional',
+            badgeCls: videoForm.turnUrls ? 'badge-green' : 'badge-amber',
           },
         ]
       : []),
@@ -647,6 +693,45 @@ export default function SettingsView() {
                 </div>
                 <button type="submit" className="btn btn-primary" disabled={savingPayroll}>
                   {savingPayroll ? <><span className="spinner" /> Saving...</> : 'Save Payroll Settings'}
+                </button>
+              </form>
+            )}
+
+            {activeModal === 'videoTurn' && (
+              <form onSubmit={handleSaveVideo}>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+                  Add a TURN relay server (e.g., Metered.ca or coturn) so WebRTC video calls succeed across strict office Wi-Fi, 4G, and NAT firewalls.
+                </p>
+                <div className="form-group">
+                  <label>TURN URL(s) (comma-separated)</label>
+                  <input
+                    className="form-control"
+                    placeholder="turn:a.relay.metered.ca:80, turns:a.relay.metered.ca:443?transport=tcp"
+                    value={videoForm.turnUrls}
+                    onChange={(e) => setVideoForm({ ...videoForm, turnUrls: e.target.value })}
+                  />
+                </div>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>TURN Username</label>
+                    <input
+                      className="form-control"
+                      value={videoForm.turnUsername}
+                      onChange={(e) => setVideoForm({ ...videoForm, turnUsername: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>TURN Credential / Password</label>
+                    <input
+                      type="password"
+                      className="form-control"
+                      value={videoForm.turnCredential}
+                      onChange={(e) => setVideoForm({ ...videoForm, turnCredential: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={savingVideo}>
+                  {savingVideo ? <><span className="spinner" /> Saving...</> : 'Save TURN Settings'}
                 </button>
               </form>
             )}

@@ -4,8 +4,13 @@ import { Mic, MicOff, Video, VideoOff, MonitorUp, PhoneOff, Copy, Check, Minimiz
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 
-function resolvePeerServerOptions() {
+function resolvePeerServerOptions(customIceServers) {
   const apiBase = import.meta.env.VITE_API_BASE_URL || 'https://operations-be-axln.onrender.com/api/v1';
+  const defaultIce = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ];
+  const iceServers = Array.isArray(customIceServers) && customIceServers.length ? customIceServers : defaultIce;
   try {
     const url = new URL(apiBase);
     const isHttps = url.protocol === 'https:';
@@ -14,12 +19,7 @@ function resolvePeerServerOptions() {
       port: url.port ? Number(url.port) : isHttps ? 443 : 80,
       path: '/peerjs',
       secure: isHttps,
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-        ],
-      },
+      config: { iceServers },
     };
   } catch {
     return {
@@ -27,9 +27,7 @@ function resolvePeerServerOptions() {
       port: window.location.protocol === 'https:' ? 443 : 5000,
       path: '/peerjs',
       secure: window.location.protocol === 'https:',
-      config: {
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-      },
+      config: { iceServers },
     };
   }
 }
@@ -138,10 +136,18 @@ export default function PeerVideoRoom({ meeting, onClose }) {
         localVideoRef.current.srcObject = stream;
       }
 
+      let iceServers = null;
+      try {
+        const cfgRes = await api.get(`/meetings/${meeting._id}/video-room/config`);
+        iceServers = cfgRes.iceServers || null;
+      } catch {
+        // fallback to default STUN
+      }
+
       const myPeerId = `u_${String(user?._id || 'anon').slice(-8)}_${Math.random().toString(36).slice(2, 7)}`;
       myPeerIdRef.current = myPeerId;
 
-      const peer = new Peer(myPeerId, resolvePeerServerOptions());
+      const peer = new Peer(myPeerId, resolvePeerServerOptions(iceServers));
       peerRef.current = peer;
 
       peer.on('open', async (id) => {
