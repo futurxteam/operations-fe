@@ -39,6 +39,7 @@ export default function EmployeesView() {
   const [bioQuery, setBioQuery] = useState('');
   const [bioResults, setBioResults] = useState([]);
   const [searchingBio, setSearchingBio] = useState(false);
+  const [bioStatus, setBioStatus] = useState('');
   const [editError, setEditError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -147,6 +148,7 @@ export default function EmployeesView() {
     setConfirmDelete(false);
     setLinkTarget(u.employeeType === 'FACULTY' ? 'LMS' : 'SALES');
     setEditLinkStatus('');
+    setBioStatus('');
     setBioQuery(u.name || '');
     setBioResults([]);
     const parts = String(u.name || '').trim().split(/\s+/);
@@ -170,15 +172,15 @@ export default function EmployeesView() {
 
   async function handleSearchBiometric() {
     setSearchingBio(true);
-    setEditLinkStatus('');
+    setBioStatus('');
     try {
       const res = await api.get(`/users/biometric-lookup?q=${encodeURIComponent(bioQuery.trim())}`);
       setBioResults(res.persons || []);
       if (!(res.persons || []).length) {
-        setEditLinkStatus('No matching biometric profiles found in HikCentral Connect.');
+        setBioStatus('No matching biometric profiles found in HikCentral Connect.');
       }
     } catch (err) {
-      setEditLinkStatus(err.message || 'Biometric search failed');
+      setBioStatus(err.message || 'Biometric search failed');
     } finally {
       setSearchingBio(false);
     }
@@ -598,7 +600,7 @@ export default function EmployeesView() {
                   </div>
                 </div>
 
-                {(editForm.salesLink?.linked || editForm.lmsLink?.linked || editForm.biometricLink?.linked) && (
+                {(editForm.salesLink?.linked || editForm.lmsLink?.linked) && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                     {editForm.salesLink?.linked && (
                       <span className="badge badge-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -626,86 +628,91 @@ export default function EmployeesView() {
                         </button>
                       </span>
                     )}
-                    {editForm.biometricLink?.linked && (
-                      <span className="badge badge-purple" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        Biometric ({editForm.biometricLink.hikName || editForm.biometricLink.personCode})
-                        <button
-                          type="button"
-                          onClick={() => setEditForm((prev) => ({ ...prev, biometricLink: { linked: false, hikPersonId: null, personCode: null, hikName: null, hikGroup: null, syncedAt: null } }))}
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700, padding: 0 }}
-                          title="Unlink Biometric"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    )}
                   </div>
                 )}
-
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>
-                    Connect to Biometric (HikCentral Connect)
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      className="form-control"
-                      style={{ fontSize: '0.82rem', padding: '5px 8px' }}
-                      placeholder="Search Hik-Connect name, code, or dept..."
-                      value={bioQuery}
-                      onChange={(e) => setBioQuery(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      disabled={searchingBio}
-                      onClick={handleSearchBiometric}
-                    >
-                      {searchingBio ? <><span className="spinner" /> Searching...</> : 'Search'}
-                    </button>
-                  </div>
-                  {bioResults.length > 0 && (
-                    <div style={{ marginTop: 8, maxHeight: 150, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: '#fff' }}>
-                      {bioResults.map((p) => (
-                        <div
-                          key={`${p.hikPersonId}-${p.personCode}`}
-                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--border)', fontSize: '0.8rem', gap: 8 }}
-                        >
-                          <div>
-                            <strong>{p.name}</strong>
-                            <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                              {p.group || '—'} • Code: {p.personCode || '—'}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => {
-                              setEditForm((prev) => ({
-                                ...prev,
-                                biometricLink: {
-                                  linked: true,
-                                  hikPersonId: p.hikPersonId,
-                                  personCode: p.personCode,
-                                  hikName: p.name,
-                                  hikGroup: p.group,
-                                  syncedAt: new Date().toISOString(),
-                                },
-                              }));
-                              setBioResults([]);
-                              setEditLinkStatus(`Linked biometric profile: ${p.name} (${p.personCode}). Click Save Changes to apply.`);
-                            }}
-                          >
-                            Link
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
 
                 {editLinkStatus && (
                   <div style={{ fontSize: '0.8rem', marginTop: 6, color: 'var(--text-muted)' }}>
                     {editLinkStatus}
+                  </div>
+                )}
+              </div>
+
+              <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>Biometric Link (HikCentral Connect)</span>
+                  {editForm.biometricLink?.linked && (
+                    <span className="badge badge-purple" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      {editForm.biometricLink.hikName || editForm.biometricLink.personCode}
+                      <button
+                        type="button"
+                        onClick={() => setEditForm((prev) => ({ ...prev, biometricLink: { linked: false, hikPersonId: null, personCode: null, hikName: null, hikGroup: null, syncedAt: null } }))}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700, padding: 0 }}
+                        title="Unlink Biometric"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    className="form-control"
+                    style={{ fontSize: '0.82rem', padding: '5px 8px' }}
+                    placeholder="Search Hik-Connect name, code, or dept..."
+                    value={bioQuery}
+                    onChange={(e) => setBioQuery(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={searchingBio}
+                    onClick={handleSearchBiometric}
+                  >
+                    {searchingBio ? <><span className="spinner" /> Searching...</> : 'Search'}
+                  </button>
+                </div>
+                {bioResults.length > 0 && (
+                  <div style={{ marginTop: 8, maxHeight: 150, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: '#fff' }}>
+                    {bioResults.map((p) => (
+                      <div
+                        key={`${p.hikPersonId}-${p.personCode}`}
+                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--border)', fontSize: '0.8rem', gap: 8 }}
+                      >
+                        <div>
+                          <strong>{p.name}</strong>
+                          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+                            {p.group || '—'} • Code: {p.personCode || '—'}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            setEditForm((prev) => ({
+                              ...prev,
+                              biometricLink: {
+                                linked: true,
+                                hikPersonId: p.hikPersonId,
+                                personCode: p.personCode,
+                                hikName: p.name,
+                                hikGroup: p.group,
+                                syncedAt: new Date().toISOString(),
+                              },
+                            }));
+                            setBioResults([]);
+                            setBioStatus(`Linked biometric profile: ${p.name} (${p.personCode}). Click Save Changes to apply.`);
+                          }}
+                        >
+                          Link
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {bioStatus && (
+                  <div style={{ fontSize: '0.8rem', marginTop: 6, color: 'var(--text-muted)' }}>
+                    {bioStatus}
                   </div>
                 )}
               </div>
