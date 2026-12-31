@@ -22,6 +22,7 @@ export default function PayrollDetailView() {
   const [salaryInput, setSalaryInput] = useState('');
   const [savingSalary, setSavingSalary] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
+  const [editingDayStatus, setEditingDayStatus] = useState(false);
   const [overrideStatus, setOverrideStatus] = useState('PRESENT');
   const [overrideNote, setOverrideNote] = useState('');
   const [savingDay, setSavingDay] = useState(false);
@@ -229,6 +230,7 @@ export default function PayrollDetailView() {
                 disabled={!day.isWorkingDay}
                 onClick={() => {
                   setSelectedDay(day);
+                  setEditingDayStatus(false);
                   setOverrideStatus(day.dayStatus === 'NON_WORKING' ? 'PRESENT' : day.dayStatus);
                   setOverrideNote(day.note || '');
                 }}
@@ -268,39 +270,90 @@ export default function PayrollDetailView() {
 
       {selectedDay && (
         <div className="modal-backdrop" onClick={() => !savingDay && setSelectedDay(null)}>
-          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Update Day Status — {selectedDay.date}</h3>
+              <h3>Day Details — {selectedDay.date}</h3>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedDay(null)}>Close</button>
             </div>
-            <form onSubmit={handleSaveDayOverride}>
-              <div className="form-group">
-                <label>Payroll Day Status</label>
-                <select className="form-control" value={overrideStatus} onChange={(e) => setOverrideStatus(e.target.value)}>
-                  <option value="PRESENT">Present (Green — 100%)</option>
-                  <option value="PAID_LEAVE">Paid Leave (Violet — 100%)</option>
-                  <option value="HALF_DAY">Half Day (Orange — {data?.payrollConfig?.halfDaySalaryPercent ?? 50}%)</option>
-                  <option value="ABSENT">Absent (Red — 0%)</option>
-                </select>
+
+            <div style={{ padding: 12, borderRadius: 8, background: '#f8fafc', border: '1px solid var(--border)', marginBottom: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-muted)' }}>Status</span>
+                <span
+                  className="badge"
+                  style={{
+                    background: (DAY_STYLE[selectedDay.dayStatus] || DAY_STYLE.NON_WORKING).bg,
+                    color: (DAY_STYLE[selectedDay.dayStatus] || DAY_STYLE.NON_WORKING).color,
+                  }}
+                >
+                  {(DAY_STYLE[selectedDay.dayStatus] || DAY_STYLE.NON_WORKING).label}
+                  {selectedDay.isManual ? ' (Manual)' : ''}
+                </span>
               </div>
-              <div className="form-group">
-                <label>Note / Reason (Optional)</label>
-                <input
-                  className="form-control"
-                  placeholder="e.g. Approved leave, biometric missed, half-day permission"
-                  value={overrideNote}
-                  onChange={(e) => setOverrideNote(e.target.value)}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, fontSize: '0.84rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Check-In</div>
+                  <strong>{selectedDay.checkIn || '—'}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Check-Out</div>
+                  <strong>{selectedDay.checkOut || '—'}</strong>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Work Duration</div>
+                  <strong>
+                    {selectedDay.workMinutes
+                      ? `${Math.floor(selectedDay.workMinutes / 60)}h ${String(selectedDay.workMinutes % 60).padStart(2, '0')}m`
+                      : '—'}
+                  </strong>
+                </div>
               </div>
+              {selectedDay.note && (
+                <div style={{ marginTop: 8, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  Note: <strong>{selectedDay.note}</strong>
+                </div>
+              )}
+            </div>
+
+            {!editingDayStatus ? (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button type="submit" className="btn btn-primary" disabled={savingDay}>
-                  {savingDay ? <><span className="spinner" /> Saving...</> : 'Save & Recalculate'}
+                <button type="button" className="btn btn-primary" onClick={() => setEditingDayStatus(true)}>
+                  Change Status
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setSelectedDay(null)} disabled={savingDay}>
-                  Cancel
+                <button type="button" className="btn btn-secondary" onClick={() => setSelectedDay(null)}>
+                  Close
                 </button>
               </div>
-            </form>
+            ) : (
+              <form onSubmit={handleSaveDayOverride}>
+                <div className="form-group">
+                  <label>Payroll Day Status</label>
+                  <select className="form-control" value={overrideStatus} onChange={(e) => setOverrideStatus(e.target.value)}>
+                    <option value="PRESENT">Present (Green — 100%)</option>
+                    <option value="PAID_LEAVE">Paid Leave (Violet — 100%)</option>
+                    <option value="HALF_DAY">Half Day (Orange — {data?.payrollConfig?.halfDaySalaryPercent ?? 50}%)</option>
+                    <option value="ABSENT">Absent (Red — 0%)</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Note / Reason (Optional)</label>
+                  <input
+                    className="form-control"
+                    placeholder="e.g. Approved leave, biometric missed, half-day permission"
+                    value={overrideNote}
+                    onChange={(e) => setOverrideNote(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="submit" className="btn btn-primary" disabled={savingDay}>
+                    {savingDay ? <><span className="spinner" /> Saving...</> : 'Save & Recalculate'}
+                  </button>
+                  <button type="button" className="btn btn-secondary" onClick={() => setEditingDayStatus(false)} disabled={savingDay}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
