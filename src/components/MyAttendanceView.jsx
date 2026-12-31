@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import CycleRangeBar from './CycleRangeBar';
 
@@ -26,9 +26,10 @@ function AttendanceStatusBadge({ status }) {
 }
 
 export default function MyAttendanceView() {
+  const [searchParams] = useSearchParams();
   const [month, setMonth] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState(searchParams.get('from') || '');
+  const [to, setTo] = useState(searchParams.get('to') || '');
   const [status, setStatus] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -91,7 +92,12 @@ export default function MyAttendanceView() {
       <div className="page-header">
         <div>
           <div style={{ fontSize: '0.84rem', marginBottom: 4 }}>
-            <Link to="/my-work-leave" style={{ color: 'var(--primary)' }}>← Back to My Work &amp; Leave</Link>
+            <Link
+              to={`/my-work-leave${from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : ''}`}
+              style={{ color: 'var(--primary)' }}
+            >
+              ← Back to My Work &amp; Leave
+            </Link>
           </div>
           <h2>My Attendance</h2>
           <p>

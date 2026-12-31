@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Clock, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
 import { api } from '../api';
 import CycleRangeBar from './CycleRangeBar';
@@ -24,13 +24,14 @@ function LeaveStatusBadge({ status }) {
 
 export default function MyWorkLeaveView() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
-  const [viewFrom, setViewFrom] = useState('');
-  const [viewTo, setViewTo] = useState('');
+  const [viewFrom, setViewFrom] = useState(searchParams.get('from') || '');
+  const [viewTo, setViewTo] = useState(searchParams.get('to') || '');
 
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -210,7 +211,10 @@ export default function MyWorkLeaveView() {
       >
         <div
           className="card"
-          onClick={() => navigate('/my-work-leave/attendance')}
+          onClick={() => {
+            const qs = viewFrom && viewTo ? `?from=${encodeURIComponent(viewFrom)}&to=${encodeURIComponent(viewTo)}` : '';
+            navigate(`/my-work-leave/attendance${qs}`);
+          }}
           style={{
             cursor: 'pointer',
             border: '1px solid #bfdbfe',

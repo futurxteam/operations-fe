@@ -82,9 +82,11 @@ export default function AppLayout() {
           <NavLink to="/my-portal" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CheckSquare size={17} /> My Task Portal
           </NavLink>
-          <NavLink to="/my-work-leave" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <Clock size={17} /> My Work &amp; Leave
-          </NavLink>
+          {!(user?.isSystemAdmin || user?.scope === 'ORG' || hasPermission('organization.manage')) && (
+            <NavLink to="/my-work-leave" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Clock size={17} /> My Work &amp; Leave
+            </NavLink>
+          )}
           <NavLink to="/meetings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CalendarDays size={17} /> Meetings & PDCA
           </NavLink>
