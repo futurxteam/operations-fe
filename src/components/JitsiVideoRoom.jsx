@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Check, ExternalLink, Minimize2, Maximize2, PhoneOff } from 'lucide-react';
+import { Copy, Check, ExternalLink, Minimize2, Maximize2, PhoneOff, Video } from 'lucide-react';
 import { api } from '../api';
 
 function loadJitsiExternalApi(domain) {
@@ -48,6 +48,12 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
         const res = await api.get(`/meetings/${meeting._id}/jitsi-session`);
         if (cancelled) return;
         setSession(res);
+
+        // Public meet.jit.si blocks iframe embedding via X-Frame-Options/CSP; use direct launch for meet.jit.si
+        if (res.domain === 'meet.jit.si') {
+          setLoading(false);
+          return;
+        }
 
         const JitsiAPI = await loadJitsiExternalApi(res.domain);
         if (cancelled || !containerRef.current) return;
@@ -105,6 +111,13 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  function openJitsiWindow() {
+    if (!session?.externalUrl) return;
+    window.open(session.externalUrl, `jitsi_${meeting._id}`, 'width=1100,height=720,noopener,noreferrer');
+  }
+
+  const isPublicJitsi = session?.domain === 'meet.jit.si';
+
   return (
     <div
       className="card"
@@ -128,7 +141,7 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
         <div>
           <strong style={{ fontSize: '1rem' }}>Jitsi Video Conference — {meeting.meetingCode}</strong>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-            {session ? `Server: ${session.domain} • Room: ${session.roomName}` : 'Connecting to Jitsi Meet...'}
+            {session ? `Server: ${session.domain} • Room: ${session.roomName}` : 'Preparing Jitsi Meet room...'}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -136,26 +149,22 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
             {copied ? <><Check size={14} /> Copied Link</> : <><Copy size={14} /> Copy Join Link</>}
           </button>
           {session?.externalUrl && (
-            <a
-              href={session.externalUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-secondary btn-sm"
-              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            >
-              <ExternalLink size={14} /> Open Fullscreen
-            </a>
+            <button type="button" className="btn btn-primary btn-sm" onClick={openJitsiWindow}>
+              <ExternalLink size={14} /> Launch Meeting Window
+            </button>
           )}
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setMinimized((m) => !m)}
-            title={minimized ? 'Expand' : 'Minimize'}
-          >
-            {minimized ? <Maximize2 size={15} /> : <Minimize2 size={15} />}
-          </button>
+          {!isPublicJitsi && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setMinimized((m) => !m)}
+              title={minimized ? 'Expand' : 'Minimize'}
+            >
+              {minimized ? <Maximize2 size={15} /> : <Minimize2 size={15} />}
+            </button>
+          )}
           <button type="button" className="btn btn-danger btn-sm" onClick={onClose}>
-            <PhoneOff size={15} /> Leave
+            <PhoneOff size={15} /> Close
           </button>
         </div>
       </div>
@@ -177,17 +186,47 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
         </div>
       )}
 
-      <div
-        ref={containerRef}
-        style={{
-          display: minimized ? 'none' : 'block',
-          width: '100%',
-          minHeight: loading ? 0 : 520,
-          borderRadius: 10,
-          overflow: 'hidden',
-          background: '#020617',
-        }}
-      />
+      {!loading && isPublicJitsi && session?.externalUrl && (
+        <div
+          style={{
+            padding: '20px 16px',
+            borderRadius: 10,
+            background: '#1e293b',
+            border: '1px solid #334155',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <div style={{ fontWeight: 600, fontSize: '0.95rem', marginBottom: 4 }}>
+              Ready to join on {session.domain}
+            </div>
+            <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+              <code>meet.jit.si</code> blocks inline iframe embedding in browsers for security. Click <strong>Launch Meeting Window</strong> to open the video call alongside your meeting workspace.
+            </div>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={openJitsiWindow}>
+            <Video size={16} /> Launch Meeting Window
+          </button>
+        </div>
+      )}
+
+      {!isPublicJitsi && (
+        <div
+          ref={containerRef}
+          style={{
+            display: minimized ? 'none' : 'block',
+            width: '100%',
+            minHeight: loading ? 0 : 520,
+            borderRadius: 10,
+            overflow: 'hidden',
+            background: '#020617',
+          }}
+        />
+      )}
     </div>
   );
 }
