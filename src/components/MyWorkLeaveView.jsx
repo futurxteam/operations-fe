@@ -39,6 +39,12 @@ export default function MyWorkLeaveView() {
   const [submitting, setSubmitting] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
 
+  const [showOtModal, setShowOtModal] = useState(false);
+  const [otDate, setOtDate] = useState('');
+  const [otCount, setOtCount] = useState(1);
+  const [otTopic, setOtTopic] = useState('');
+  const [submittingOt, setSubmittingOt] = useState(false);
+
   async function load(customFrom = viewFrom, customTo = viewTo) {
     setLoading(true);
     setError('');
@@ -64,6 +70,7 @@ export default function MyWorkLeaveView() {
             : res.currentCycle.fromDate;
         setFromDate(clamped);
         setToDate(clamped);
+        setOtDate(clamped);
       }
     } catch (err) {
       setError(err.message || 'Failed to load My Work & Leave');
@@ -111,6 +118,41 @@ export default function MyWorkLeaveView() {
     }
   }
 
+  async function handleApplyOvertime(e) {
+    e.preventDefault();
+    setSubmittingOt(true);
+    setError('');
+    setMsg('');
+    try {
+      await api.post('/leaves/overtime/apply', {
+        date: otDate,
+        classCount: Number(otCount) || 1,
+        topic: otTopic,
+      });
+      setOtTopic('');
+      setOtCount(1);
+      setShowOtModal(false);
+      setMsg('Overtime class request submitted for approval.');
+      await load(viewFrom, viewTo);
+    } catch (err) {
+      setError(err.message || 'Failed to submit overtime class');
+    } finally {
+      setSubmittingOt(false);
+    }
+  }
+
+  async function handleCancelOvertime(id) {
+    setError('');
+    setMsg('');
+    try {
+      await api.patch(`/leaves/overtime/${id}/cancel`);
+      setMsg('Overtime class request cancelled.');
+      await load(viewFrom, viewTo);
+    } catch (err) {
+      setError(err.message || 'Failed to cancel overtime class');
+    }
+  }
+
   if (loading && !data) {
     return (
       <div className="card">
@@ -124,6 +166,9 @@ export default function MyWorkLeaveView() {
   const sla = data?.slaSummary;
   const balance = data?.paidLeaveBalance;
   const leaves = data?.leaves || [];
+  const isFaculty = data?.user?.employeeType === 'FACULTY';
+  const overtimeClasses = data?.overtimeClasses || [];
+  const otSummary = data?.overtimeSummary;
 
   return (
     <div>
@@ -187,8 +232,12 @@ export default function MyWorkLeaveView() {
             </div>
             <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
               Days Worked: <strong>{sla?.daysPunched ?? 0}</strong> / {data?.totalWorkingDays ?? 0} working days
-              <br />
-              Time Status: <strong>{sla?.onTimeDays ?? 0}</strong> On Time • <strong>{sla?.lateDays ?? 0}</strong> Late • Avg <strong>{formatDuration(sla?.avgWorkMinutes)}</strong>
+              {!isFaculty && (
+                <>
+                  <br />
+                  Time Status: <strong>{sla?.onTimeDays ?? 0}</strong> On Time • <strong>{sla?.lateDays ?? 0}</strong> Late • Avg <strong>{formatDuration(sla?.avgWorkMinutes)}</strong>
+                </>
+              )}
             </div>
           </div>
           <div style={{ marginTop: 12, fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 }}>
@@ -245,22 +294,37 @@ export default function MyWorkLeaveView() {
             </div>
             <div className="stat-sub">Cycle working days</div>
           </div>
-          <div className="stat-card">
-            <div className="stat-label">Time Status (On-Time SLA)</div>
-            <div className="stat-value" style={{ color: sla.onTimeRate >= 80 ? 'var(--success)' : 'var(--warning)' }}>
-              {sla.onTimeRate}%
+          {!isFaculty && (
+            <>
+              <div className="stat-card">
+                <div className="stat-label">Time Status (On-Time SLA)</div>
+                <div className="stat-value" style={{ color: sla.onTimeRate >= 80 ? 'var(--success)' : 'var(--warning)' }}>
+                  {sla.onTimeRate}%
+                </div>
+                <div className="stat-sub">
+                  {sla.onTimeDays} On Time • {sla.lateDays} Late (Target {sla.sla.expectedArrivalTime} +{sla.sla.graceMinutes}m)
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Work Hours Status</div>
+                <div className="stat-value">{formatDuration(sla.avgWorkMinutes)}</div>
+                <div className="stat-sub">
+                  Target {sla.sla.expectedWorkHours}h/day • {sla.halfDays} Half • {sla.singlePunchDays} Single
+                </div>
+              </div>
+            </>
+          )}
+          {isFaculty && (
+            <div className="stat-card">
+              <div className="stat-label">Approved Overtime Classes</div>
+              <div className="stat-value" style={{ color: 'var(--success)' }}>
+                {otSummary?.approvedClasses ?? 0}
+              </div>
+              <div className="stat-sub">
+                +₹{(otSummary?.approvedAmount || 0).toLocaleString('en-IN')} (₹{otSummary?.ratePerClass || 150}/class)
+              </div>
             </div>
-            <div className="stat-sub">
-              {sla.onTimeDays} On Time • {sla.lateDays} Late (Target {sla.sla.expectedArrivalTime} +{sla.sla.graceMinutes}m)
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Work Hours Status</div>
-            <div className="stat-value">{formatDuration(sla.avgWorkMinutes)}</div>
-            <div className="stat-sub">
-              Target {sla.sla.expectedWorkHours}h/day • {sla.halfDays} Half • {sla.singlePunchDays} Single
-            </div>
-          </div>
+          )}
           <div className="stat-card">
             <div className="stat-label">Paid Leave Status</div>
             <div className="stat-value" style={{ color: balance?.noPaidLeaveLeft ? 'var(--danger)' : '#6b21a8', fontSize: balance?.noPaidLeaveLeft ? '1.15rem' : '1.5rem' }}>
@@ -477,6 +541,159 @@ export default function MyWorkLeaveView() {
           </table>
         </div>
       </div>
+
+      {isFaculty && (
+        <>
+          <div
+            className="card"
+            onClick={() => setShowOtModal(true)}
+            style={{
+              marginTop: 20,
+              marginBottom: 20,
+              cursor: 'pointer',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 16,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Clock size={18} color="var(--success)" /> Overtime Classes (Faculty)
+              </h3>
+              <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                Request extra classes taken within <strong>{cycle?.fromDate}</strong> to <strong>{cycle?.toDate}</strong> • ₹{otSummary?.ratePerClass || 150} per approved class
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowOtModal(true);
+              }}
+            >
+              + Request Overtime Class
+            </button>
+          </div>
+
+          <div className="card">
+            <div className="card-header">
+              <h3 style={{ margin: 0 }}>My Overtime Class Requests</h3>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Classes</th>
+                    <th>Amount</th>
+                    <th>Topic / Details</th>
+                    <th>Status</th>
+                    <th>Reviewer / Note</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overtimeClasses.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="table-empty">No overtime class requests submitted yet.</td>
+                    </tr>
+                  ) : (
+                    overtimeClasses.map((ot) => (
+                      <tr key={ot._id}>
+                        <td><strong>{ot.date}</strong></td>
+                        <td>{ot.classCount}</td>
+                        <td>₹{Number(ot.totalAmount || 0).toLocaleString('en-IN')}</td>
+                        <td style={{ maxWidth: 260 }}>{ot.topic}</td>
+                        <td><LeaveStatusBadge status={ot.status} /></td>
+                        <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                          {ot.reviewedBy?.name ? `${ot.reviewedBy.name}${ot.reviewNote ? ` — ${ot.reviewNote}` : ''}` : '—'}
+                        </td>
+                        <td>
+                          {ot.status === 'PENDING' ? (
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleCancelOvertime(ot._id)}>
+                              Cancel
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {showOtModal && (
+            <div className="modal-backdrop" onClick={() => setShowOtModal(false)}>
+              <div className="modal-card" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+                <div className="modal-header">
+                  <div>
+                    <h3 style={{ margin: 0 }}>Request Overtime Class</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                      ₹{otSummary?.ratePerClass || 150} added per approved class
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowOtModal(false)}>
+                    Close
+                  </button>
+                </div>
+                <form onSubmit={handleApplyOvertime}>
+                  <div className="grid-2">
+                    <div className="form-group">
+                      <label>Class Date</label>
+                      <input
+                        type="date"
+                        className="form-control"
+                        required
+                        min={cycle?.fromDate || ''}
+                        max={cycle?.toDate || ''}
+                        value={otDate}
+                        onChange={(e) => setOtDate(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label>Number of Classes</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        className="form-control"
+                        required
+                        value={otCount}
+                        onChange={(e) => setOtCount(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label>Class Topic / Batch Details</label>
+                    <textarea
+                      className="form-control"
+                      rows={2}
+                      required
+                      placeholder="Subject / batch / session details..."
+                      value={otTopic}
+                      onChange={(e) => setOtTopic(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+                    <button type="submit" className="btn btn-primary" disabled={submittingOt}>
+                      {submittingOt ? 'Submitting...' : 'Submit Overtime Request'}
+                    </button>
+                    <button type="button" className="btn btn-secondary" onClick={() => setShowOtModal(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

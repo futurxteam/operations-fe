@@ -165,14 +165,14 @@ export default function PayrollDetailView() {
       {summary && (
         <div className="stats-grid">
           <div className="stat-card">
-            <div className="stat-label">Monthly Salary</div>
+            <div className="stat-label">Monthly Salary (30-Day Basis)</div>
             <div className="stat-value">₹{summary.monthlySalary.toLocaleString('en-IN')}</div>
-            <div className="stat-sub">₹{summary.perDaySalary.toLocaleString('en-IN')} / working day</div>
+            <div className="stat-sub">₹{summary.perDaySalary.toLocaleString('en-IN')} / day (÷ 30)</div>
           </div>
           <div className="stat-card">
             <div className="stat-label">Working Days</div>
             <div className="stat-value">{summary.totalWorkingDays}</div>
-            <div className="stat-sub">Payable: {summary.payableDays} days</div>
+            <div className="stat-sub">Deduction: {summary.deductionDays ?? 0} day(s)</div>
           </div>
           <div className="stat-card">
             <div className="stat-label">Present / Paid Leave / Half / Absent</div>
@@ -183,12 +183,21 @@ export default function PayrollDetailView() {
               <span style={{ color: '#991b1b' }}>{summary.absentDays}A</span>
             </div>
             <div className="stat-sub">
-              Half-day: {summary.halfDaySalaryPercent}% • Paid Leave: {summary.allowedPaidLeaves ?? 1}d
+              Half-day: {summary.halfDaySalaryPercent}% • Paid Leave: {summary.allowedPaidLeaves ?? 0}d
             </div>
           </div>
           <div className="stat-card">
             <div className="stat-label">Receivable Salary</div>
-            <div className="stat-value" style={{ color: 'var(--success)' }}>₹{summary.receivableSalary.toLocaleString('en-IN')}</div>
+            <div className="stat-value" style={{ color: summary.forwardedToNextCycle ? 'var(--warning)' : 'var(--success)' }}>
+              ₹{summary.receivableSalary.toLocaleString('en-IN')}
+            </div>
+            <div className="stat-sub">
+              {summary.forwardedToNextCycle
+                ? `Forwarded to next cycle (< ${summary.minOnboardingDays}d from onboard)`
+                : (summary.overtimePay || 0) > 0
+                ? `Includes +₹${summary.overtimePay.toLocaleString('en-IN')} (${summary.overtimeClasses} OT classes)`
+                : 'Net payable'}
+            </div>
           </div>
         </div>
       )}

@@ -178,9 +178,21 @@ export default function PayrollView() {
                       <span className="badge badge-red">{e.summary?.absentDays || 0}A</span>
                     </td>
                     <td>
-                      <strong style={{ color: 'var(--success)' }}>
+                      <strong style={{ color: e.summary?.forwardedToNextCycle ? 'var(--text-muted)' : 'var(--success)' }}>
                         ₹{(e.summary?.receivableSalary || 0).toLocaleString('en-IN')}
                       </strong>
+                      {e.summary?.forwardedToNextCycle && (
+                        <div>
+                          <span className="badge badge-amber" style={{ marginTop: 2 }}>
+                            Forwarded to Next Cycle
+                          </span>
+                        </div>
+                      )}
+                      {!e.summary?.forwardedToNextCycle && (e.summary?.overtimePay || 0) > 0 && (
+                        <div style={{ fontSize: '0.75rem', color: '#166534' }}>
+                          +₹{e.summary.overtimePay.toLocaleString('en-IN')} OT ({e.summary.overtimeClasses} cl)
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))

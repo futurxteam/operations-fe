@@ -84,6 +84,7 @@ export default function MyAttendanceView() {
   }
 
   const sla = data?.slaSummary;
+  const isFaculty = data?.user?.employeeType === 'FACULTY';
 
   return (
     <div>
@@ -146,27 +147,31 @@ export default function MyAttendanceView() {
               <div className="stat-card">
                 <div className="stat-label">Days Punched</div>
                 <div className="stat-value" style={{ color: 'var(--primary)' }}>{sla.daysPunched}</div>
-                <div className="stat-sub">On Time: {sla.onTimeDays} days</div>
+                {!isFaculty && <div className="stat-sub">On Time: {sla.onTimeDays} days</div>}
               </div>
-              <div className="stat-card">
-                <div className="stat-label">On-Time SLA</div>
-                <div className="stat-value" style={{ color: sla.onTimeRate >= 80 ? 'var(--success)' : 'var(--warning)' }}>
-                  {sla.onTimeRate}%
-                </div>
-                <div className="stat-sub">Arrival {sla.sla.expectedArrivalTime} (+{sla.sla.graceMinutes}m grace)</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-label">Avg Work / Day</div>
-                <div className="stat-value">{formatDuration(sla.avgWorkMinutes)}</div>
-                <div className="stat-sub">Target: {sla.sla.expectedWorkHours}h / day</div>
-              </div>
-              <div className="stat-card">
-                <div className="stat-label">Late / Single Punch</div>
-                <div className="stat-value" style={{ color: (sla.lateDays + sla.singlePunchDays) > 0 ? 'var(--danger)' : 'inherit' }}>
-                  {sla.lateDays} / {sla.singlePunchDays}
-                </div>
-                <div className="stat-sub">Half days: {sla.halfDays}</div>
-              </div>
+              {!isFaculty && (
+                <>
+                  <div className="stat-card">
+                    <div className="stat-label">On-Time SLA</div>
+                    <div className="stat-value" style={{ color: sla.onTimeRate >= 80 ? 'var(--success)' : 'var(--warning)' }}>
+                      {sla.onTimeRate}%
+                    </div>
+                    <div className="stat-sub">Arrival {sla.sla.expectedArrivalTime} (+{sla.sla.graceMinutes}m grace)</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Avg Work / Day</div>
+                    <div className="stat-value">{formatDuration(sla.avgWorkMinutes)}</div>
+                    <div className="stat-sub">Target: {sla.sla.expectedWorkHours}h / day</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Late / Single Punch</div>
+                    <div className="stat-value" style={{ color: (sla.lateDays + sla.singlePunchDays) > 0 ? 'var(--danger)' : 'inherit' }}>
+                      {sla.lateDays} / {sla.singlePunchDays}
+                    </div>
+                    <div className="stat-sub">Half days: {sla.halfDays}</div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -178,9 +183,9 @@ export default function MyAttendanceView() {
                     <th>Date</th>
                     <th>Check-In (IST)</th>
                     <th>Check-Out (IST)</th>
-                    <th>Work Duration</th>
-                    <th>Late</th>
-                    <th>Status</th>
+                    {!isFaculty && <th>Work Duration</th>}
+                    {!isFaculty && <th>Late</th>}
+                    {!isFaculty && <th>Status</th>}
                     <th>Punches</th>
                     <th>Device</th>
                   </tr>
@@ -188,11 +193,11 @@ export default function MyAttendanceView() {
                 <tbody>
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="table-empty"><span className="spinner" /> Syncing attendance...</td>
+                      <td colSpan={isFaculty ? 5 : 8} className="table-empty"><span className="spinner" /> Syncing attendance...</td>
                     </tr>
                   ) : !(data?.records || []).length ? (
                     <tr>
-                      <td colSpan={8} className="table-empty">No attendance records found for the selected filter.</td>
+                      <td colSpan={isFaculty ? 5 : 8} className="table-empty">No attendance records found for the selected filter.</td>
                     </tr>
                   ) : (
                     data.records.map((r) => (
@@ -200,9 +205,9 @@ export default function MyAttendanceView() {
                         <td style={{ whiteSpace: 'nowrap' }}><strong>{r.date}</strong></td>
                         <td><span className="badge badge-green">{r.checkIn || '—'}</span></td>
                         <td>{r.checkOut ? <span className="badge badge-blue">{r.checkOut}</span> : '—'}</td>
-                        <td>{formatDuration(r.workMinutes)}</td>
-                        <td>{r.lateMinutes > 0 ? `${r.lateMinutes}m` : '—'}</td>
-                        <td><AttendanceStatusBadge status={r.status} /></td>
+                        {!isFaculty && <td>{formatDuration(r.workMinutes)}</td>}
+                        {!isFaculty && <td>{r.lateMinutes > 0 ? `${r.lateMinutes}m` : '—'}</td>}
+                        {!isFaculty && <td><AttendanceStatusBadge status={r.status} /></td>}
                         <td>{r.punchCount}</td>
                         <td>{r.device || '—'}</td>
                       </tr>

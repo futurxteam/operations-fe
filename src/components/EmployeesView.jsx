@@ -25,6 +25,9 @@ export default function EmployeesView() {
     designation: '',
     departmentId: '',
     employeeType: 'STAFF',
+    employmentStatus: 'PERMANENT',
+    gender: '',
+    onboardedDate: '',
     monthlySalary: '',
     roleIds: [],
     status: 'ACTIVE',
@@ -53,6 +56,9 @@ export default function EmployeesView() {
     password: '',
     designation: 'Employee',
     employeeType: 'STAFF',
+    employmentStatus: 'PERMANENT',
+    gender: '',
+    onboardedDate: new Date().toISOString().slice(0, 10),
     monthlySalary: '',
     lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
     departmentId: '',
@@ -131,6 +137,10 @@ export default function EmployeesView() {
         password: '',
         designation: 'Employee',
         employeeType: 'STAFF',
+        employmentStatus: 'PERMANENT',
+        gender: '',
+        onboardedDate: new Date().toISOString().slice(0, 10),
+        monthlySalary: '',
         lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
         departmentId: '',
         roleIds: [],
@@ -160,6 +170,9 @@ export default function EmployeesView() {
       designation: u.designation || '',
       departmentId: u.departmentId?._id || u.departmentId || '',
       employeeType: u.employeeType || 'STAFF',
+      employmentStatus: u.employmentStatus || 'PERMANENT',
+      gender: u.gender || '',
+      onboardedDate: u.onboardedDate ? new Date(u.onboardedDate).toISOString().slice(0, 10) : '',
       monthlySalary: u.monthlySalary ?? '',
       roleIds: (u.roleIds || []).map((r) => r._id || r),
       status: u.status || 'ACTIVE',
@@ -249,6 +262,9 @@ export default function EmployeesView() {
         designation: editForm.designation,
         departmentId: editForm.departmentId || null,
         employeeType: editForm.employeeType,
+        employmentStatus: editForm.employmentStatus,
+        gender: editForm.gender,
+        onboardedDate: editForm.onboardedDate || null,
         monthlySalary: Number(editForm.monthlySalary) || 0,
         roleIds: editForm.roleIds,
         status: editForm.status,
@@ -301,54 +317,57 @@ export default function EmployeesView() {
             <thead>
               <tr>
                 <th>Emp ID</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Designation</th>
-                <th>Type / Link</th>
-                <th>Department</th>
-                <th>Roles</th>
+                <th>Employee</th>
+                <th>Designation &amp; Dept</th>
+                <th>Type &amp; Employment</th>
+                <th>Links</th>
+                <th>Role</th>
                 <th>Status</th>
-                <th>Actions</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="table-empty"><span className="spinner" /> Loading employees...</td>
+                  <td colSpan={8} className="table-empty"><span className="spinner" /> Loading employees...</td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="table-empty">No employees found.</td>
+                  <td colSpan={8} className="table-empty">No employees found.</td>
                 </tr>
               ) : (
                 users.map((u) => {
                   const userIsAdmin = Boolean(u.isSystemAdmin || (u.roleIds || []).some(isRoleAdmin));
+                  const links = [
+                    u.lmsLink?.linked ? 'LMS' : null,
+                    u.salesLink?.linked ? 'Sales' : null,
+                    u.biometricLink?.linked ? 'Biometric' : null,
+                  ].filter(Boolean);
                   return (
                     <tr key={u._id} style={{ cursor: 'pointer' }} onClick={() => startEdit(u)}>
                       <td><strong>{u.employeeId}</strong></td>
-                      <td>{u.name}</td>
-                      <td>{u.email}</td>
-                      <td>{u.designation}</td>
                       <td>
-                        {userIsAdmin ? (
-                          <span className="badge badge-slate">{u.designation || 'Admin'}</span>
-                        ) : (
-                          <span className={`badge ${u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
-                            {u.employeeType || 'STAFF'}
-                          </span>
-                        )}
-                        {u.lmsLink?.linked && (
-                          <span className="badge badge-green" style={{ marginLeft: 4 }}>LMS Linked</span>
-                        )}
-                        {u.salesLink?.linked && (
-                          <span className="badge badge-blue" style={{ marginLeft: 4 }}>Sales Linked</span>
-                        )}
-                        {u.biometricLink?.linked && (
-                          <span className="badge badge-purple" style={{ marginLeft: 4 }}>Biometric</span>
-                        )}
+                        <div style={{ fontWeight: 600 }}>{u.name}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{u.email}</div>
                       </td>
-                      <td>{u.departmentId?.name || '—'}</td>
-                      <td>{(u.roleIds || []).map((r) => r.name).join(', ')}</td>
+                      <td>
+                        <div>{u.designation}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{u.departmentId?.name || '—'}</div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                          <span className={`badge ${userIsAdmin ? 'badge-blue' : u.employeeType === 'FACULTY' ? 'badge-purple' : 'badge-slate'}`}>
+                            {userIsAdmin ? 'Admin' : (u.employeeType || 'STAFF')}
+                          </span>
+                          <span className={`badge ${u.employmentStatus === 'PROBATION' ? 'badge-amber' : 'badge-green'}`}>
+                            {u.employmentStatus === 'PROBATION' ? 'Probation' : 'Permanent'}
+                          </span>
+                        </div>
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                        {links.length ? links.join(' • ') : '—'}
+                      </td>
+                      <td style={{ fontSize: '0.82rem' }}>{(u.roleIds || []).map((r) => r.name).join(', ') || '—'}</td>
                       <td><span className={`badge ${u.status === 'ACTIVE' ? 'badge-green' : 'badge-slate'}`}>{u.status}</span></td>
                       <td onClick={(e) => e.stopPropagation()}>
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => startEdit(u)}>
@@ -450,16 +469,40 @@ export default function EmployeesView() {
                   </div>
                 )}
               </div>
-              <div className="form-group">
-                <label>Monthly Salary (₹)</label>
-                <input
-                  type="number"
-                  min={0}
-                  className="form-control"
-                  placeholder="e.g. 25000"
-                  value={form.monthlySalary}
-                  onChange={(e) => setForm({ ...form, monthlySalary: e.target.value })}
-                />
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Employment Status</label>
+                  <select className="form-control" value={form.employmentStatus} onChange={(e) => setForm({ ...form, employmentStatus: e.target.value })}>
+                    <option value="PERMANENT">Permanent</option>
+                    <option value="PROBATION">Probation</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Gender</label>
+                  <select className="form-control" value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}>
+                    <option value="">Select...</option>
+                    <option value="MALE">Male</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Onboarded Date</label>
+                  <input type="date" className="form-control" value={form.onboardedDate} onChange={(e) => setForm({ ...form, onboardedDate: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>Monthly Salary (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    className="form-control"
+                    placeholder="e.g. 25000"
+                    value={form.monthlySalary}
+                    onChange={(e) => setForm({ ...form, monthlySalary: e.target.value })}
+                  />
+                </div>
               </div>
               {!isRoleAdmin(roles.find((r) => r._id === form.roleIds[0])) && form.employeeType === 'FACULTY' && (
                 <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
@@ -515,6 +558,28 @@ export default function EmployeesView() {
                   <select className="form-control" value={editForm.departmentId} onChange={(e) => setEditForm({ ...editForm, departmentId: e.target.value })}>
                     <option value="">None</option>
                     {departments.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Onboarded Date</label>
+                  <input type="date" className="form-control" value={editForm.onboardedDate} onChange={(e) => setEditForm({ ...editForm, onboardedDate: e.target.value })} />
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="form-group">
+                  <label>Employment Status</label>
+                  <select className="form-control" value={editForm.employmentStatus} onChange={(e) => setEditForm({ ...editForm, employmentStatus: e.target.value })}>
+                    <option value="PERMANENT">Permanent</option>
+                    <option value="PROBATION">Probation</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Gender</label>
+                  <select className="form-control" value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}>
+                    <option value="">Select...</option>
+                    <option value="MALE">Male</option>
+                    <option value="FEMALE">Female</option>
+                    <option value="OTHER">Other</option>
                   </select>
                 </div>
               </div>

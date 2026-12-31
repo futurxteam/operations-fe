@@ -55,6 +55,11 @@ export default function SettingsView() {
     cycleEndDay: 25,
     halfDaySalaryPercent: 50,
     allowedPaidLeaves: 1,
+    permanentPaidLeavesMale: 2,
+    permanentPaidLeavesFemale: 3,
+    probationPaidLeaves: 0,
+    overtimeClassAmount: 150,
+    minOnboardingDaysForPayroll: 8,
   });
   const [savingPayroll, setSavingPayroll] = useState(false);
 
@@ -123,6 +128,11 @@ export default function SettingsView() {
               cycleEndDay: Number(s.payrollConfig.cycleEndDay || 25),
               halfDaySalaryPercent: s.payrollConfig.halfDaySalaryPercent !== undefined ? Number(s.payrollConfig.halfDaySalaryPercent) : 50,
               allowedPaidLeaves: s.payrollConfig.allowedPaidLeaves !== undefined ? Number(s.payrollConfig.allowedPaidLeaves) : 1,
+              permanentPaidLeavesMale: s.payrollConfig.permanentPaidLeavesMale !== undefined ? Number(s.payrollConfig.permanentPaidLeavesMale) : 2,
+              permanentPaidLeavesFemale: s.payrollConfig.permanentPaidLeavesFemale !== undefined ? Number(s.payrollConfig.permanentPaidLeavesFemale) : 3,
+              probationPaidLeaves: s.payrollConfig.probationPaidLeaves !== undefined ? Number(s.payrollConfig.probationPaidLeaves) : 0,
+              overtimeClassAmount: s.payrollConfig.overtimeClassAmount !== undefined ? Number(s.payrollConfig.overtimeClassAmount) : 150,
+              minOnboardingDaysForPayroll: s.payrollConfig.minOnboardingDaysForPayroll !== undefined ? Number(s.payrollConfig.minOnboardingDaysForPayroll) : 8,
             });
           }
         })
@@ -296,6 +306,11 @@ export default function SettingsView() {
             cycleEndDay: Math.max(1, Math.min(31, Number(payrollForm.cycleEndDay) || 25)),
             halfDaySalaryPercent: Math.max(0, Math.min(100, Number(payrollForm.halfDaySalaryPercent) ?? 50)),
             allowedPaidLeaves: Math.max(0, Math.min(31, Number(payrollForm.allowedPaidLeaves) ?? 1)),
+            permanentPaidLeavesMale: Math.max(0, Math.min(31, Number(payrollForm.permanentPaidLeavesMale) ?? 2)),
+            permanentPaidLeavesFemale: Math.max(0, Math.min(31, Number(payrollForm.permanentPaidLeavesFemale) ?? 3)),
+            probationPaidLeaves: Math.max(0, Math.min(31, Number(payrollForm.probationPaidLeaves) ?? 0)),
+            overtimeClassAmount: Math.max(0, Number(payrollForm.overtimeClassAmount) ?? 150),
+            minOnboardingDaysForPayroll: Math.max(0, Math.min(31, Number(payrollForm.minOnboardingDaysForPayroll) ?? 8)),
           },
         },
       });
@@ -673,8 +688,28 @@ export default function SettingsView() {
                     <input type="number" min={0} max={100} className="form-control" value={payrollForm.halfDaySalaryPercent} onChange={(e) => setPayrollForm({ ...payrollForm, halfDaySalaryPercent: e.target.value })} />
                   </div>
                   <div className="form-group">
-                    <label>Allowed Paid Leaves (Days / Cycle)</label>
-                    <input type="number" min={0} max={31} className="form-control" value={payrollForm.allowedPaidLeaves} onChange={(e) => setPayrollForm({ ...payrollForm, allowedPaidLeaves: e.target.value })} />
+                    <label>Faculty Overtime Class Pay (₹ / class)</label>
+                    <input type="number" min={0} className="form-control" value={payrollForm.overtimeClassAmount} onChange={(e) => setPayrollForm({ ...payrollForm, overtimeClassAmount: e.target.value })} />
+                  </div>
+                </div>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>Permanent Paid Leaves — Male</label>
+                    <input type="number" min={0} max={31} className="form-control" value={payrollForm.permanentPaidLeavesMale} onChange={(e) => setPayrollForm({ ...payrollForm, permanentPaidLeavesMale: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label>Permanent Paid Leaves — Female</label>
+                    <input type="number" min={0} max={31} className="form-control" value={payrollForm.permanentPaidLeavesFemale} onChange={(e) => setPayrollForm({ ...payrollForm, permanentPaidLeavesFemale: e.target.value })} />
+                  </div>
+                </div>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>Probation Paid Leaves</label>
+                    <input type="number" min={0} max={31} className="form-control" value={payrollForm.probationPaidLeaves} onChange={(e) => setPayrollForm({ ...payrollForm, probationPaidLeaves: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label>Min Days from Onboard to Cycle End</label>
+                    <input type="number" min={0} max={31} className="form-control" value={payrollForm.minOnboardingDaysForPayroll} onChange={(e) => setPayrollForm({ ...payrollForm, minOnboardingDaysForPayroll: e.target.value })} />
                   </div>
                 </div>
                 <button type="submit" className="btn btn-primary" disabled={savingPayroll}>
