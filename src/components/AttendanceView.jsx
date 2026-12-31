@@ -316,12 +316,16 @@ export default function AttendanceView() {
                         <td><span className="badge badge-purple">{u.biometricLink?.personCode || '—'}</span></td>
                         <td><strong>{u.summary?.daysPunched || 0}</strong></td>
                         <td>
-                          <span className={`badge ${(u.summary?.onTimeRate || 0) >= 80 ? 'badge-green' : 'badge-amber'}`}>
-                            {u.summary?.onTimeRate || 0}%
-                          </span>
+                          {u.employeeType === 'FACULTY' ? (
+                            <span style={{ color: 'var(--text-muted)' }}>—</span>
+                          ) : (
+                            <span className={`badge ${(u.summary?.onTimeRate || 0) >= 80 ? 'badge-green' : 'badge-amber'}`}>
+                              {u.summary?.onTimeRate || 0}%
+                            </span>
+                          )}
                         </td>
                         <td>{formatDuration(u.summary?.avgWorkMinutes || 0)}</td>
-                        <td>{(u.summary?.lateDays || 0) + (u.summary?.singlePunchDays || 0)}</td>
+                        <td>{u.employeeType === 'FACULTY' ? '—' : (u.summary?.lateDays || 0) + (u.summary?.singlePunchDays || 0)}</td>
                       </tr>
                     ))
                   )}
@@ -471,11 +475,13 @@ export default function AttendanceView() {
                     <div className="stat-label">Days Punched</div>
                     <div className="stat-value" style={{ fontSize: '1.35rem' }}>{detailData.slaSummary.daysPunched}</div>
                   </div>
-                  <div className="stat-card">
-                    <div className="stat-label">On-Time SLA</div>
-                    <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--success)' }}>{detailData.slaSummary.onTimeRate}%</div>
-                    <div className="stat-sub">Arrival {detailData.slaSummary.sla.expectedArrivalTime} (+{detailData.slaSummary.sla.graceMinutes}m)</div>
-                  </div>
+                  {selectedUser.employeeType !== 'FACULTY' && (
+                    <div className="stat-card">
+                      <div className="stat-label">On-Time SLA</div>
+                      <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--success)' }}>{detailData.slaSummary.onTimeRate}%</div>
+                      <div className="stat-sub">Arrival {detailData.slaSummary.sla.expectedArrivalTime} (+{detailData.slaSummary.sla.graceMinutes}m)</div>
+                    </div>
+                  )}
                   <div className="stat-card">
                     <div className="stat-label">Avg Work / Day</div>
                     <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--primary)' }}>
@@ -483,12 +489,14 @@ export default function AttendanceView() {
                     </div>
                     <div className="stat-sub">Target {detailData.slaSummary.sla.expectedWorkHours}h / day</div>
                   </div>
-                  <div className="stat-card">
-                    <div className="stat-label">Late / Single</div>
-                    <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--danger)' }}>
-                      {detailData.slaSummary.lateDays} / {detailData.slaSummary.singlePunchDays}
+                  {selectedUser.employeeType !== 'FACULTY' && (
+                    <div className="stat-card">
+                      <div className="stat-label">Late / Single</div>
+                      <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--danger)' }}>
+                        {detailData.slaSummary.lateDays} / {detailData.slaSummary.singlePunchDays}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 <div className="table-wrap">
@@ -499,14 +507,14 @@ export default function AttendanceView() {
                         <th>Check-In</th>
                         <th>Check-Out</th>
                         <th>Work</th>
-                        <th>Late</th>
-                        <th>Status</th>
+                        {selectedUser.employeeType !== 'FACULTY' && <th>Late</th>}
+                        {selectedUser.employeeType !== 'FACULTY' && <th>Status</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {detailData.records.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="table-empty">No punches recorded for this filter.</td>
+                          <td colSpan={selectedUser.employeeType === 'FACULTY' ? 4 : 6} className="table-empty">No punches recorded for this filter.</td>
                         </tr>
                       ) : (
                         detailData.records.map((r) => (
@@ -515,8 +523,8 @@ export default function AttendanceView() {
                             <td><span className="badge badge-green">{r.checkIn || '—'}</span></td>
                             <td>{r.checkOut ? <span className="badge badge-blue">{r.checkOut}</span> : '—'}</td>
                             <td>{formatDuration(r.workMinutes)}</td>
-                            <td>{r.lateMinutes > 0 ? `${r.lateMinutes}m` : '—'}</td>
-                            <td><AttendanceStatusBadge status={r.status} /></td>
+                            {selectedUser.employeeType !== 'FACULTY' && <td>{r.lateMinutes > 0 ? `${r.lateMinutes}m` : '—'}</td>}
+                            {selectedUser.employeeType !== 'FACULTY' && <td><AttendanceStatusBadge status={r.status} /></td>}
                           </tr>
                         ))
                       )}

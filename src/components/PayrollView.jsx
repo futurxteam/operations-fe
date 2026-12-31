@@ -173,7 +173,7 @@ export default function PayrollView() {
                     <td>{e.summary?.totalWorkingDays || 0}</td>
                     <td>
                       {e.summary?.payrollSkipAttendance ? (
-                        <span className="badge badge-blue">Fixed Pay (Attendance Off)</span>
+                        <span style={{ color: 'var(--text-muted)' }}>—</span>
                       ) : (
                         <>
                           <span className="badge badge-green">{e.summary?.presentDays || 0}P</span>{' '}
