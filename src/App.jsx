@@ -12,6 +12,8 @@ import EisenhowerView from './components/EisenhowerView';
 import EmployeesView from './components/EmployeesView';
 import AttendanceView from './components/AttendanceView';
 import MyAttendanceView from './components/MyAttendanceView';
+import MyWorkLeaveView from './components/MyWorkLeaveView';
+import LeaveApprovalsView from './components/LeaveApprovalsView';
 import PayrollView from './components/PayrollView';
 import PayrollDetailView from './components/PayrollDetailView';
 import DepartmentsView from './components/DepartmentsView';
@@ -47,7 +49,10 @@ export default function App() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="my-portal" element={<EmployeeDashboard />} />
+            <Route path="my-work-leave" element={<MyWorkLeaveView />} />
+            <Route path="my-work-leave/attendance" element={<MyAttendanceView />} />
             <Route path="my-attendance" element={<MyAttendanceView />} />
+            <Route path="leave-approvals" element={<LeaveApprovalsView />} />
             <Route path="meetings" element={<MeetingsView />} />
             <Route path="meetings/:id" element={<MeetingDetailView />} />
             <Route path="tasks" element={<TasksView />} />

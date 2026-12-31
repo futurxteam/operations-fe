@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 
 function getCurrentIstMonth() {
@@ -24,7 +25,7 @@ function AttendanceStatusBadge({ status }) {
 }
 
 export default function MyAttendanceView() {
-  const [month, setMonth] = useState(getCurrentIstMonth);
+  const [month, setMonth] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [status, setStatus] = useState('');
@@ -46,7 +47,7 @@ export default function MyAttendanceView() {
       const t = opts.to ?? to;
       const s = opts.status ?? status;
       const qs = new URLSearchParams({
-        month: m,
+        ...(m ? { month: m } : {}),
         ...(f ? { from: f } : {}),
         ...(t ? { to: t } : {}),
         ...(s ? { status: s } : {}),
@@ -54,6 +55,8 @@ export default function MyAttendanceView() {
       }).toString();
       const res = await api.get(`/attendance/my?${qs}`);
       setData(res);
+      if (!f && !m && res.fromDate) setFrom(res.fromDate);
+      if (!t && !m && res.toDate) setTo(res.toDate);
       if (doSync && res.syncInfo) {
         if (res.syncInfo.error) {
           setError(res.syncInfo.error);
@@ -85,9 +88,12 @@ export default function MyAttendanceView() {
     <div>
       <div className="page-header">
         <div>
+          <div style={{ fontSize: '0.84rem', marginBottom: 4 }}>
+            <Link to="/my-work-leave" style={{ color: 'var(--primary)' }}>← Back to My Work &amp; Leave</Link>
+          </div>
           <h2>My Attendance</h2>
           <p>
-            Monthly biometric Check-In, Check-Out &amp; SLA summary
+            Cycle: <strong>{data?.fromDate || from || '—'}</strong> to <strong>{data?.toDate || to || '—'}</strong>
             {data?.syncInfo?.lastSyncedAt && ` • Last synced: ${new Date(data.syncInfo.lastSyncedAt).toLocaleString()}`}
           </p>
         </div>

@@ -34,8 +34,8 @@ export default function AttendanceView() {
   const canView = hasPermission('employee.manage') || hasPermission('organization.manage');
   const [tab, setTab] = useState('linked');
 
-  // Linked Employees (Monthly)
-  const [month, setMonth] = useState(getCurrentIstMonth);
+  // Linked Employees (Default: Active Payroll Cycle)
+  const [month, setMonth] = useState('');
   const [search, setSearch] = useState('');
   const [linkedUsers, setLinkedUsers] = useState([]);
   const [loadingLinked, setLoadingLinked] = useState(true);
@@ -71,10 +71,10 @@ export default function AttendanceView() {
     if (doSync) setLinkedNotice('');
     try {
       const qs = new URLSearchParams({
-        month: targetMonth,
+        ...(targetMonth ? { month: targetMonth } : {}),
         ...(doSync ? { sync: 'true' } : {}),
       }).toString();
-      const res = await api.get(`/attendance/linked-users?${qs}`);
+      const res = await api.get(`/attendance/linked-users${qs ? `?${qs}` : ''}`);
       setLinkedUsers(res.users || []);
       setLinkedSyncInfo(res.syncInfo || null);
       if (doSync && res.syncInfo) {

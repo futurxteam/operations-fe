@@ -82,8 +82,8 @@ export default function AppLayout() {
           <NavLink to="/my-portal" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CheckSquare size={17} /> My Task Portal
           </NavLink>
-          <NavLink to="/my-attendance" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <Clock size={17} /> My Attendance
+          <NavLink to="/my-work-leave" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <Clock size={17} /> My Work &amp; Leave
           </NavLink>
           <NavLink to="/meetings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CalendarDays size={17} /> Meetings & PDCA
@@ -116,6 +116,11 @@ export default function AppLayout() {
           {(hasPermission('employee.manage') || hasPermission('organization.manage')) && (
             <NavLink to="/attendance" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Clock size={17} /> Employee Attendance
+            </NavLink>
+          )}
+          {(user?.isSystemAdmin || user?.scope === 'ORG' || hasPermission('organization.manage') || user?.employeeType === 'HR') && (
+            <NavLink to="/leave-approvals" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <ClipboardCheck size={17} /> Leave Approvals
             </NavLink>
           )}
           {(user?.isSystemAdmin || user?.scope === 'ORG' || hasPermission('organization.manage') || user?.employeeType === 'HR') && (
