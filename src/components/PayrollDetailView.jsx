@@ -70,6 +70,27 @@ export default function PayrollDetailView() {
     load();
   }, [userId]);
 
+  async function handleToggleSkipAttendance() {
+    const nextVal = !skipAttendance;
+    setSkipAttendance(nextVal);
+    setSavingSalary(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.put(`/payroll/employee/${userId}/salary`, {
+        monthlySalary: Number(salaryInput) || 0,
+        payrollSkipAttendance: nextVal,
+      });
+      setMsg(nextVal ? 'Attendance turned off — Fixed amount is fully receivable.' : 'Attendance tracking enabled for payroll.');
+      await load(fromDate, toDate);
+    } catch (err) {
+      setSkipAttendance(!nextVal);
+      setErrMsg(err.message || 'Failed to update attendance mode');
+    } finally {
+      setSavingSalary(false);
+    }
+  }
+
   async function handleSaveSalary(e) {
     e.preventDefault();
     setSavingSalary(true);
@@ -152,15 +173,53 @@ export default function PayrollDetailView() {
           disabled={loading || syncing}
         />
 
-        <form onSubmit={handleSaveSalary} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={skipAttendance}
-              onChange={(e) => setSkipAttendance(e.target.checked)}
-            />
-            Turn Off Attendance (Fixed Pay)
-          </label>
+        <form onSubmit={handleSaveSalary} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={skipAttendance}
+            disabled={savingSalary}
+            onClick={handleToggleSkipAttendance}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '6px 12px',
+              borderRadius: 999,
+              border: `1px solid ${skipAttendance ? '#2563eb' : 'var(--border)'}`,
+              background: skipAttendance ? '#eff6ff' : '#f8fafc',
+              color: skipAttendance ? '#1d4ed8' : 'var(--text-primary)',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <span
+              style={{
+                width: 34,
+                height: 18,
+                borderRadius: 999,
+                background: skipAttendance ? '#2563eb' : '#cbd5e1',
+                position: 'relative',
+                transition: 'background 0.15s ease',
+                display: 'inline-block',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 2,
+                  left: skipAttendance ? 18 : 2,
+                  width: 14,
+                  height: 14,
+                  borderRadius: '50%',
+                  background: '#fff',
+                  transition: 'left 0.15s ease',
+                }}
+              />
+            </span>
+            Attendance Off (Fixed Pay)
+          </button>
           <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>
             {skipAttendance ? 'Fixed Amount (₹):' : 'Monthly Salary (₹):'}
           </label>
