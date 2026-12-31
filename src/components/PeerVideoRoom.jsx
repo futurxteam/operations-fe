@@ -5,7 +5,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 function resolvePeerServerOptions() {
-  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+  const apiBase = import.meta.env.VITE_API_BASE_URL || 'https://operations-be-axln.onrender.com/api/v1';
   try {
     const url = new URL(apiBase);
     const isHttps = url.protocol === 'https:';
