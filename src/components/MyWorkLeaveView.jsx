@@ -33,6 +33,7 @@ export default function MyWorkLeaveView() {
   const [leaveType, setLeaveType] = useState('PAID_LEAVE');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showApplyModal, setShowApplyModal] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -78,6 +79,7 @@ export default function MyWorkLeaveView() {
         reason,
       });
       setReason('');
+      setShowApplyModal(false);
       setMsg('Leave application submitted for approval.');
       await load();
     } catch (err) {
@@ -247,98 +249,146 @@ export default function MyWorkLeaveView() {
         </div>
       )}
 
-      {/* Leave Application Form */}
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div className="card-header">
-          <div>
-            <h3 style={{ margin: 0 }}>Apply for Leave</h3>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              Leave dates must fall within the current cycle timeframe: <strong>{cycle?.fromDate}</strong> to <strong>{cycle?.toDate}</strong>
-            </p>
+      {/* Closed Apply for Leave Card */}
+      <div
+        className="card"
+        onClick={() => setShowApplyModal(true)}
+        style={{
+          marginBottom: 20,
+          cursor: 'pointer',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 16,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CalendarDays size={18} color="var(--primary)" /> Apply for Leave
+          </h3>
+          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            Cycle timeframe: <strong>{cycle?.fromDate}</strong> to <strong>{cycle?.toDate}</strong>
+            {balance?.noPaidLeaveLeft
+              ? ' • No paid leave left (Unpaid Leave available)'
+              : ` • ${balance?.remaining ?? 0} paid leave day(s) remaining`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowApplyModal(true);
+          }}
+        >
+          <CheckCircle2 size={16} /> Apply for Leave
+        </button>
+      </div>
+
+      {showApplyModal && (
+        <div className="modal-backdrop" onClick={() => setShowApplyModal(false)}>
+          <div className="modal-card" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3 style={{ margin: 0 }}>Apply for Leave</h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Cycle timeframe: <strong>{cycle?.fromDate}</strong> to <strong>{cycle?.toDate}</strong>
+                </p>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowApplyModal(false)}>
+                Close
+              </button>
+            </div>
+
+            {balance?.noPaidLeaveLeft && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#991b1b',
+                  fontSize: '0.86rem',
+                  marginBottom: 14,
+                }}
+              >
+                <AlertTriangle size={16} />
+                <span><strong>No paid leave left</strong> for this cycle. You can still submit an Unpaid Leave application.</span>
+              </div>
+            )}
+
+            <form onSubmit={handleApply}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+                <div className="form-group">
+                  <label>From Date</label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    required
+                    min={cycle?.fromDate || ''}
+                    max={cycle?.toDate || ''}
+                    value={fromDate}
+                    onChange={(e) => {
+                      setFromDate(e.target.value);
+                      if (toDate && e.target.value > toDate) setToDate(e.target.value);
+                    }}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>To Date</label>
+                  <input
+                    type="date"
+                    className="form-control"
+                    required
+                    min={fromDate || cycle?.fromDate || ''}
+                    max={cycle?.toDate || ''}
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Leave Type</label>
+                  <select
+                    className="form-control"
+                    value={leaveType}
+                    onChange={(e) => setLeaveType(e.target.value)}
+                  >
+                    <option value="PAID_LEAVE" disabled={balance?.noPaidLeaveLeft}>
+                      {balance?.noPaidLeaveLeft ? 'Paid Leave (No paid leave left)' : `Paid Leave (${balance?.remaining ?? 0} left)`}
+                    </option>
+                    <option value="UNPAID_LEAVE">Unpaid Leave (Loss of Pay)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group" style={{ marginTop: 8 }}>
+                <label>Reason</label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  required
+                  placeholder="Briefly describe the reason for leave..."
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  <CheckCircle2 size={16} /> {submitting ? 'Submitting...' : 'Submit Leave Application'}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowApplyModal(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-
-        {balance?.noPaidLeaveLeft && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 12px',
-              borderRadius: 8,
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#991b1b',
-              fontSize: '0.86rem',
-              marginBottom: 14,
-            }}
-          >
-            <AlertTriangle size={16} />
-            <span><strong>No paid leave left</strong> for this cycle. You can still submit an Unpaid Leave application.</span>
-          </div>
-        )}
-
-        <form onSubmit={handleApply}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
-            <div className="form-group">
-              <label>From Date</label>
-              <input
-                type="date"
-                className="form-control"
-                required
-                min={cycle?.fromDate || ''}
-                max={cycle?.toDate || ''}
-                value={fromDate}
-                onChange={(e) => {
-                  setFromDate(e.target.value);
-                  if (toDate && e.target.value > toDate) setToDate(e.target.value);
-                }}
-              />
-            </div>
-            <div className="form-group">
-              <label>To Date</label>
-              <input
-                type="date"
-                className="form-control"
-                required
-                min={fromDate || cycle?.fromDate || ''}
-                max={cycle?.toDate || ''}
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
-            </div>
-            <div className="form-group">
-              <label>Leave Type</label>
-              <select
-                className="form-control"
-                value={leaveType}
-                onChange={(e) => setLeaveType(e.target.value)}
-              >
-                <option value="PAID_LEAVE" disabled={balance?.noPaidLeaveLeft}>
-                  {balance?.noPaidLeaveLeft ? 'Paid Leave (No paid leave left)' : `Paid Leave (${balance?.remaining ?? 0} left)`}
-                </option>
-                <option value="UNPAID_LEAVE">Unpaid Leave (Loss of Pay)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="form-group" style={{ marginTop: 8 }}>
-            <label>Reason</label>
-            <textarea
-              className="form-control"
-              rows={2}
-              required
-              placeholder="Briefly describe the reason for leave..."
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            <CheckCircle2 size={16} /> {submitting ? 'Submitting...' : 'Submit Leave Application'}
-          </button>
-        </form>
-      </div>
+      )}
 
       {/* My Leave Applications */}
       <div className="card">
