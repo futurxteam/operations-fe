@@ -4,7 +4,7 @@ import { Video, Copy, Check } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { EisenhowerBadge, PdcaBadge, StatusBadge } from './Badges';
-import PeerVideoRoom from './PeerVideoRoom';
+import PeerVideoRoom from './JitsiVideoRoom';
 
 export default function MeetingDetailView() {
   const { id } = useParams();
@@ -216,7 +216,7 @@ export default function MeetingDetailView() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {(meeting.meetingProvider === 'PEERJS' || meeting.meetingJoinUrl) && (
+          {(meeting.meetingProvider === 'JITSI' || meeting.meetingJoinUrl) && (
             <>
               <button
                 type="button"

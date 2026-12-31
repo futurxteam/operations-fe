@@ -59,9 +59,7 @@ export default function SettingsView() {
   const [savingPayroll, setSavingPayroll] = useState(false);
 
   const [videoForm, setVideoForm] = useState({
-    turnUrls: '',
-    turnUsername: '',
-    turnCredential: '',
+    jitsiDomain: 'meet.jit.si',
   });
   const [savingVideo, setSavingVideo] = useState(false);
 
@@ -105,9 +103,7 @@ export default function SettingsView() {
           }
           if (s.videoConfig) {
             setVideoForm({
-              turnUrls: s.videoConfig.turnUrls || '',
-              turnUsername: s.videoConfig.turnUsername || '',
-              turnCredential: s.videoConfig.turnCredential || '',
+              jitsiDomain: s.videoConfig.jitsiDomain || 'meet.jit.si',
             });
           }
           if (s.attendanceSla) {
@@ -321,16 +317,14 @@ export default function SettingsView() {
       await api.put('/organizations/current', {
         settings: {
           videoConfig: {
-            turnUrls: videoForm.turnUrls.trim(),
-            turnUsername: videoForm.turnUsername.trim(),
-            turnCredential: videoForm.turnCredential.trim(),
+            jitsiDomain: (videoForm.jitsiDomain || 'meet.jit.si').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, ''),
           },
         },
       });
-      setMsg('Video Conferencing TURN server settings saved.');
+      setMsg('Jitsi Video Conferencing settings saved.');
       setActiveModal(null);
     } catch (err) {
-      setErrMsg(err.message || 'Failed to save TURN settings');
+      setErrMsg(err.message || 'Failed to save Jitsi settings');
     } finally {
       setSavingVideo(false);
     }
@@ -404,12 +398,12 @@ export default function SettingsView() {
             badgeCls: 'badge-purple',
           },
           {
-            key: 'videoTurn',
+            key: 'videoJitsi',
             icon: Video,
-            title: 'Video TURN Relay',
-            subtitle: videoForm.turnUrls ? 'Custom TURN configured' : 'STUN only (add TURN for NAT)',
-            badge: videoForm.turnUrls ? 'Configured' : 'Optional',
-            badgeCls: videoForm.turnUrls ? 'badge-green' : 'badge-amber',
+            title: 'Video Conferencing (Jitsi)',
+            subtitle: videoForm.jitsiDomain || 'meet.jit.si',
+            badge: 'Jitsi Meet',
+            badgeCls: 'badge-blue',
           },
         ]
       : []),
@@ -697,41 +691,22 @@ export default function SettingsView() {
               </form>
             )}
 
-            {activeModal === 'videoTurn' && (
+            {activeModal === 'videoJitsi' && (
               <form onSubmit={handleSaveVideo}>
                 <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: 12 }}>
-                  Add a TURN relay server (e.g., Metered.ca or coturn) so WebRTC video calls succeed across strict office Wi-Fi, 4G, and NAT firewalls.
+                  Configure the Jitsi Meet server domain used for integrated video meetings (defaults to <code>meet.jit.si</code>).
                 </p>
                 <div className="form-group">
-                  <label>TURN URL(s) (comma-separated)</label>
+                  <label>Jitsi Server Domain</label>
                   <input
                     className="form-control"
-                    placeholder="turn:a.relay.metered.ca:80, turns:a.relay.metered.ca:443?transport=tcp"
-                    value={videoForm.turnUrls}
-                    onChange={(e) => setVideoForm({ ...videoForm, turnUrls: e.target.value })}
+                    placeholder="meet.jit.si"
+                    value={videoForm.jitsiDomain}
+                    onChange={(e) => setVideoForm({ ...videoForm, jitsiDomain: e.target.value })}
                   />
                 </div>
-                <div className="grid-2">
-                  <div className="form-group">
-                    <label>TURN Username</label>
-                    <input
-                      className="form-control"
-                      value={videoForm.turnUsername}
-                      onChange={(e) => setVideoForm({ ...videoForm, turnUsername: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>TURN Credential / Password</label>
-                    <input
-                      type="password"
-                      className="form-control"
-                      value={videoForm.turnCredential}
-                      onChange={(e) => setVideoForm({ ...videoForm, turnCredential: e.target.value })}
-                    />
-                  </div>
-                </div>
                 <button type="submit" className="btn btn-primary" disabled={savingVideo}>
-                  {savingVideo ? <><span className="spinner" /> Saving...</> : 'Save TURN Settings'}
+                  {savingVideo ? <><span className="spinner" /> Saving...</> : 'Save Jitsi Settings'}
                 </button>
               </form>
             )}

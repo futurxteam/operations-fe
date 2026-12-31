@@ -248,7 +248,7 @@ export default function MeetingsView() {
       startTime: m.startTime || '10:00',
       endTime: m.endTime || '11:30',
       durationMinutes: m.durationMinutes || 90,
-      useVideoConference: m.meetingProvider === 'PEERJS',
+      useVideoConference: m.meetingProvider === 'JITSI',
       isRecurring: Boolean(m.isRecurring),
       frequency: m.recurrenceConfigId?.frequency || 'WEEKLY',
       status: m.status || 'SCHEDULED',
@@ -407,7 +407,7 @@ export default function MeetingsView() {
                     <td>{m.meetingType.replace(/_/g, ' ')}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.date).toLocaleDateString()} ({m.startTime}–{m.endTime})</td>
                     <td>
-                      {m.meetingProvider === 'PEERJS' ? (
+                      {m.meetingProvider === 'JITSI' ? (
                         <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
                           <Link to={`/meetings/${m._id}?video=1`} className="badge badge-blue" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <Video size={12} /> Join Call
@@ -561,10 +561,10 @@ export default function MeetingsView() {
                     onChange={(e) => setForm({ ...form, useVideoConference: e.target.checked })}
                   />
                   <Video size={16} color="var(--primary)" />
-                  <span style={{ fontWeight: 600, color: '#1e3a8a' }}>Use Video Conference (Integrated PeerJS Room)</span>
+                  <span style={{ fontWeight: 600, color: '#1e3a8a' }}>Use Video Conference (Jitsi Meet)</span>
                 </label>
                 <div style={{ fontSize: '0.78rem', color: '#1e40af', marginTop: 4, marginLeft: 24 }}>
-                  Automatically generates a shareable join link and embeds live video, audio &amp; screen sharing inside this meeting.
+                  Automatically generates a shareable join link and embeds a Jitsi Meet video room inside this meeting.
                 </div>
               </div>
 
