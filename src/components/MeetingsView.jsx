@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Edit2 } from 'lucide-react';
+import { ChevronDown, Edit2, Video, Copy } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from './Badges';
@@ -153,6 +153,7 @@ const EMPTY_FORM = {
   participantIds: [],
   initialAgendas: [],
   sendEmailOnCreate: true,
+  useVideoConference: false,
   description: '',
 };
 
@@ -247,6 +248,7 @@ export default function MeetingsView() {
       startTime: m.startTime || '10:00',
       endTime: m.endTime || '11:30',
       durationMinutes: m.durationMinutes || 90,
+      useVideoConference: m.meetingProvider === 'PEERJS',
       isRecurring: Boolean(m.isRecurring),
       frequency: m.recurrenceConfigId?.frequency || 'WEEKLY',
       status: m.status || 'SCHEDULED',
@@ -404,7 +406,26 @@ export default function MeetingsView() {
                     </td>
                     <td>{m.meetingType.replace(/_/g, ' ')}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.date).toLocaleDateString()} ({m.startTime}–{m.endTime})</td>
-                    <td><span className="badge badge-slate">{m.meetingProvider}</span></td>
+                    <td>
+                      {m.meetingProvider === 'PEERJS' ? (
+                        <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <Link to={`/meetings/${m._id}?video=1`} className="badge badge-blue" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <Video size={12} /> Join Call
+                          </Link>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '2px 6px', fontSize: '0.72rem' }}
+                            title="Copy Video Join Link"
+                            onClick={() => navigator.clipboard?.writeText(`${window.location.origin}/meetings/${m._id}?video=1`)}
+                          >
+                            <Copy size={12} />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="badge badge-slate">{m.meetingProvider}</span>
+                      )}
+                    </td>
                     <td>{m.ownerId?.name}</td>
                     <td>
                       {canEdit && statusEditId === m._id ? (
@@ -529,6 +550,21 @@ export default function MeetingsView() {
                 <div className="form-group">
                   <label>End Time</label>
                   <input type="time" className="form-control" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} />
+                </div>
+              </div>
+
+              <div className="form-group" style={{ padding: '10px 12px', background: '#eff6ff', borderRadius: 8, border: '1px solid #bfdbfe' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.useVideoConference)}
+                    onChange={(e) => setForm({ ...form, useVideoConference: e.target.checked })}
+                  />
+                  <Video size={16} color="var(--primary)" />
+                  <span style={{ fontWeight: 600, color: '#1e3a8a' }}>Use Video Conference (Integrated PeerJS Room)</span>
+                </label>
+                <div style={{ fontSize: '0.78rem', color: '#1e40af', marginTop: 4, marginLeft: 24 }}>
+                  Automatically generates a shareable join link and embeds live video, audio &amp; screen sharing inside this meeting.
                 </div>
               </div>
 
