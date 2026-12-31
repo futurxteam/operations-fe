@@ -61,8 +61,7 @@ export default function AppLayout() {
         <div className="sidebar-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
             <img src="/logo-white.png" alt="Futureace" style={{ height: 44, maxWidth: '100%', objectFit: 'contain', marginBottom: 8 }} />
-            <div className="sidebar-logo">PDCA</div>
-            <div className="sidebar-sub">Organizational Intelligence</div>
+            <div className="sidebar-logo">HRMS</div>
           </div>
           <button
             type="button"

@@ -14,28 +14,43 @@ export default function PayrollView() {
   const [search, setSearch] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNotice, setSyncNotice] = useState('');
   const [error, setError] = useState('');
 
-  async function load(customFrom = fromDate, customTo = toDate) {
+  async function load(customFrom = fromDate, customTo = toDate, doSync = false) {
     if (!canAccess) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (doSync) setSyncing(true);
+    else setLoading(true);
     setError('');
+    if (doSync) setSyncNotice('');
     try {
       const qs = new URLSearchParams({
         ...(customFrom ? { from: customFrom } : {}),
         ...(customTo ? { to: customTo } : {}),
+        ...(doSync ? { sync: 'true' } : {}),
       }).toString();
       const res = await api.get(`/payroll/summary${qs ? `?${qs}` : ''}`);
       setData(res);
       if (!customFrom && res.fromDate) setFromDate(res.fromDate);
       if (!customTo && res.toDate) setToDate(res.toDate);
+      if (doSync && res.syncInfo) {
+        if (res.syncInfo.error) {
+          setError(res.syncInfo.error);
+        } else if (res.syncInfo.skipped) {
+          setSyncNotice(`Using cached DB data — last synced less than 10 min ago. Next API sync available in ${res.syncInfo.nextSyncInMinutes} min.`);
+        } else if (res.syncInfo.synced) {
+          setSyncNotice(`Synced ${res.syncInfo.syncedDays || 0} day record(s) from Hik-Connect.`);
+        }
+      }
     } catch (err) {
       setError(err.message || 'Failed to load payroll summary');
     } finally {
       setLoading(false);
+      setSyncing(false);
     }
   }
 
@@ -73,10 +88,11 @@ export default function PayrollView() {
           <p>
             Cycle: <strong>{data?.fromDate || fromDate || '—'}</strong> to <strong>{data?.toDate || toDate || '—'}</strong>
             {data?.payrollConfig && ` • Half-Day Pay: ${data.payrollConfig.halfDaySalaryPercent}%`}
+            {data?.syncInfo?.lastSyncedAt && ` • Last synced: ${new Date(data.syncInfo.lastSyncedAt).toLocaleString()}`}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" disabled={loading} onClick={() => load(fromDate, toDate)}>
-          {loading ? <><span className="spinner" /> Calculating...</> : 'Recalculate / Sync'}
+        <button type="button" className="btn btn-primary" disabled={loading || syncing} onClick={() => load(fromDate, toDate, true)}>
+          {syncing ? <><span className="spinner" /> Syncing...</> : 'Refresh / Sync'}
         </button>
       </div>
 
@@ -99,6 +115,7 @@ export default function PayrollView() {
         />
       </div>
 
+      {syncNotice && <div className="alert-success" style={{ marginBottom: 16 }}>{syncNotice}</div>}
       {error && <div className="alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <div className="stats-grid">

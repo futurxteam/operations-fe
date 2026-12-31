@@ -25,26 +25,40 @@ export default function PayrollDetailView() {
   const [overrideNote, setOverrideNote] = useState('');
   const [savingDay, setSavingDay] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
 
-  async function load(customFrom = fromDate, customTo = toDate) {
-    setLoading(true);
+  async function load(customFrom = fromDate, customTo = toDate, doSync = false) {
+    if (doSync) setSyncing(true);
+    else setLoading(true);
     setErrMsg('');
+    if (doSync) setMsg('');
     try {
       const qs = new URLSearchParams({
         ...(customFrom ? { from: customFrom } : {}),
         ...(customTo ? { to: customTo } : {}),
+        ...(doSync ? { sync: 'true' } : {}),
       }).toString();
       const res = await api.get(`/payroll/employee/${userId}${qs ? `?${qs}` : ''}`);
       setData(res);
       setSalaryInput(String(res.summary?.monthlySalary ?? 0));
       if (!customFrom && res.fromDate) setFromDate(res.fromDate);
       if (!customTo && res.toDate) setToDate(res.toDate);
+      if (doSync && res.syncInfo) {
+        if (res.syncInfo.error) {
+          setErrMsg(res.syncInfo.error);
+        } else if (res.syncInfo.skipped) {
+          setMsg(`Using cached DB data — last synced less than 10 min ago. Next API sync available in ${res.syncInfo.nextSyncInMinutes} min.`);
+        } else if (res.syncInfo.synced) {
+          setMsg(`Synced ${res.syncInfo.syncedDays || 0} day record(s) from Hik-Connect.`);
+        }
+      }
     } catch (err) {
       setErrMsg(err.message || 'Failed to load employee payroll');
     } finally {
       setLoading(false);
+      setSyncing(false);
     }
   }
 
@@ -108,8 +122,12 @@ export default function PayrollDetailView() {
           <h2>{emp?.name} ({emp?.employeeId})</h2>
           <p>
             {emp?.departmentId?.name || '—'} • {emp?.designation} • Cycle: <strong>{data?.fromDate}</strong> to <strong>{data?.toDate}</strong>
+            {data?.syncInfo?.lastSyncedAt && ` • Last synced: ${new Date(data.syncInfo.lastSyncedAt).toLocaleString()}`}
           </p>
         </div>
+        <button type="button" className="btn btn-primary" disabled={loading || syncing} onClick={() => load(fromDate, toDate, true)}>
+          {syncing ? <><span className="spinner" /> Syncing...</> : 'Refresh / Sync'}
+        </button>
       </div>
 
       {msg && <div className="alert-success">{msg}</div>}

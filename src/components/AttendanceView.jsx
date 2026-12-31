@@ -39,6 +39,9 @@ export default function AttendanceView() {
   const [search, setSearch] = useState('');
   const [linkedUsers, setLinkedUsers] = useState([]);
   const [loadingLinked, setLoadingLinked] = useState(true);
+  const [syncingLinked, setSyncingLinked] = useState(false);
+  const [linkedSyncInfo, setLinkedSyncInfo] = useState(null);
+  const [linkedNotice, setLinkedNotice] = useState('');
   const [linkedError, setLinkedError] = useState('');
 
   // Employee Detail Drawer
@@ -57,20 +60,37 @@ export default function AttendanceView() {
   const [loadingRaw, setLoadingRaw] = useState(false);
   const [rawError, setRawError] = useState('');
 
-  async function loadLinked(targetMonth = month) {
+  async function loadLinked(targetMonth = month, doSync = false) {
     if (!canView) {
       setLoadingLinked(false);
       return;
     }
-    setLoadingLinked(true);
+    if (doSync) setSyncingLinked(true);
+    else setLoadingLinked(true);
     setLinkedError('');
+    if (doSync) setLinkedNotice('');
     try {
-      const res = await api.get(`/attendance/linked-users?month=${encodeURIComponent(targetMonth)}`);
+      const qs = new URLSearchParams({
+        month: targetMonth,
+        ...(doSync ? { sync: 'true' } : {}),
+      }).toString();
+      const res = await api.get(`/attendance/linked-users?${qs}`);
       setLinkedUsers(res.users || []);
+      setLinkedSyncInfo(res.syncInfo || null);
+      if (doSync && res.syncInfo) {
+        if (res.syncInfo.error) {
+          setLinkedError(res.syncInfo.error);
+        } else if (res.syncInfo.skipped) {
+          setLinkedNotice(`Using cached DB data — last synced less than 10 min ago. Next API sync available in ${res.syncInfo.nextSyncInMinutes} min.`);
+        } else if (res.syncInfo.synced) {
+          setLinkedNotice(`Synced ${res.syncInfo.syncedDays || 0} day record(s) from Hik-Connect.`);
+        }
+      }
     } catch (err) {
       setLinkedError(err.message || 'Failed to load linked employees attendance');
     } finally {
       setLoadingLinked(false);
+      setSyncingLinked(false);
     }
   }
 
@@ -187,17 +207,21 @@ export default function AttendanceView() {
       <div className="page-header">
         <div>
           <h2>Employee Attendance</h2>
-          <p>Biometric-linked employee attendance synced live from HikCentral Connect</p>
+          <p>
+            Biometric-linked employee attendance stored in DB
+            {linkedSyncInfo?.lastSyncedAt && ` • Last synced: ${new Date(linkedSyncInfo.lastSyncedAt).toLocaleString()}`}
+          </p>
         </div>
         <button
           type="button"
           className="btn btn-primary"
-          disabled={loadingLinked || loadingRaw}
-          onClick={() => (tab === 'linked' ? loadLinked(month) : loadRawReport(rawDate))}
+          disabled={loadingLinked || syncingLinked || loadingRaw}
+          onClick={() => (tab === 'linked' ? loadLinked(month, true) : loadRawReport(rawDate))}
         >
-          {(loadingLinked || loadingRaw) ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
+          {(loadingLinked || syncingLinked || loadingRaw) ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
         </button>
       </div>
+      {tab === 'linked' && linkedNotice && <div className="alert-success" style={{ marginBottom: 16 }}>{linkedNotice}</div>}
 
       <div className="tabs">
         <button className={`tab-btn ${tab === 'linked' ? 'active' : ''}`} onClick={() => setTab('linked')}>

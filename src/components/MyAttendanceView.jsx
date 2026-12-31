@@ -30,11 +30,16 @@ export default function MyAttendanceView() {
   const [status, setStatus] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
   async function load(opts = {}) {
-    setLoading(true);
+    const doSync = Boolean(opts.sync);
+    if (doSync) setSyncing(true);
+    else setLoading(true);
     setError('');
+    if (doSync) setNotice('');
     try {
       const m = opts.month ?? month;
       const f = opts.from ?? from;
@@ -45,13 +50,24 @@ export default function MyAttendanceView() {
         ...(f ? { from: f } : {}),
         ...(t ? { to: t } : {}),
         ...(s ? { status: s } : {}),
+        ...(doSync ? { sync: 'true' } : {}),
       }).toString();
       const res = await api.get(`/attendance/my?${qs}`);
       setData(res);
+      if (doSync && res.syncInfo) {
+        if (res.syncInfo.error) {
+          setError(res.syncInfo.error);
+        } else if (res.syncInfo.skipped) {
+          setNotice(`Using cached DB data — last synced less than 10 min ago. Next API sync available in ${res.syncInfo.nextSyncInMinutes} min.`);
+        } else if (res.syncInfo.synced) {
+          setNotice(`Synced ${res.syncInfo.syncedDays || 0} day record(s) from Hik-Connect.`);
+        }
+      }
     } catch (err) {
       setError(err.message || 'Failed to load attendance');
     } finally {
       setLoading(false);
+      setSyncing(false);
     }
   }
 
@@ -70,13 +86,17 @@ export default function MyAttendanceView() {
       <div className="page-header">
         <div>
           <h2>My Attendance</h2>
-          <p>Monthly biometric Check-In, Check-Out &amp; SLA summary</p>
+          <p>
+            Monthly biometric Check-In, Check-Out &amp; SLA summary
+            {data?.syncInfo?.lastSyncedAt && ` • Last synced: ${new Date(data.syncInfo.lastSyncedAt).toLocaleString()}`}
+          </p>
         </div>
-        <button type="button" className="btn btn-primary" disabled={loading} onClick={() => load()}>
-          {loading ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
+        <button type="button" className="btn btn-primary" disabled={loading || syncing} onClick={() => load({ sync: true })}>
+          {syncing ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
         </button>
       </div>
 
+      {notice && <div className="alert-success" style={{ marginBottom: 16 }}>{notice}</div>}
       {error && <div className="alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       {data && !data.linked ? (
