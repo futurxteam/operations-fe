@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import CycleRangeBar from './CycleRangeBar';
 
 function getCurrentIstMonth() {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 7);
@@ -114,34 +115,22 @@ export default function MyAttendanceView() {
         </div>
       ) : (
         <>
-          <div className="card filter-bar" style={{ flexWrap: 'wrap' }}>
-            <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Month:</label>
-            <input
-              type="month"
-              className="form-control"
-              style={{ width: 'auto' }}
-              value={month}
-              onChange={(e) => {
-                setMonth(e.target.value);
-                setFrom('');
-                setTo('');
+          <div className="card filter-bar" style={{ flexWrap: 'wrap', justifyContent: 'space-between' }}>
+            <CycleRangeBar
+              fromDate={from}
+              toDate={to}
+              setFromDate={(val) => {
+                setMonth('');
+                setFrom(val);
               }}
-            />
-            <input
-              type="date"
-              className="form-control"
-              style={{ width: 'auto' }}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              title="From Date"
-            />
-            <input
-              type="date"
-              className="form-control"
-              style={{ width: 'auto' }}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              title="To Date"
+              setToDate={(val) => {
+                setMonth('');
+                setTo(val);
+              }}
+              currentCycle={data?.currentCycle}
+              previousCycle={data?.previousCycle}
+              onApply={(f, t) => load({ month: '', from: f, to: t })}
+              disabled={loading || syncing}
             />
             <select className="form-control filter-select" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">All Statuses</option>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import CycleRangeBar from './CycleRangeBar';
 
 function getCurrentIstMonth() {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 7);
@@ -36,6 +37,9 @@ export default function AttendanceView() {
 
   // Linked Employees (Default: Active Payroll Cycle)
   const [month, setMonth] = useState('');
+  const [linkedFrom, setLinkedFrom] = useState('');
+  const [linkedTo, setLinkedTo] = useState('');
+  const [cycleMeta, setCycleMeta] = useState({ currentCycle: null, previousCycle: null });
   const [search, setSearch] = useState('');
   const [linkedUsers, setLinkedUsers] = useState([]);
   const [loadingLinked, setLoadingLinked] = useState(true);
@@ -60,23 +64,29 @@ export default function AttendanceView() {
   const [loadingRaw, setLoadingRaw] = useState(false);
   const [rawError, setRawError] = useState('');
 
-  async function loadLinked(targetMonth = month, doSync = false) {
+  async function loadLinked(opts = {}, doSync = false) {
     if (!canView) {
       setLoadingLinked(false);
       return;
     }
+    const targetFrom = typeof opts === 'object' ? (opts.from ?? linkedFrom) : '';
+    const targetTo = typeof opts === 'object' ? (opts.to ?? linkedTo) : '';
     if (doSync) setSyncingLinked(true);
     else setLoadingLinked(true);
     setLinkedError('');
     if (doSync) setLinkedNotice('');
     try {
       const qs = new URLSearchParams({
-        ...(targetMonth ? { month: targetMonth } : {}),
+        ...(targetFrom ? { from: targetFrom } : {}),
+        ...(targetTo ? { to: targetTo } : {}),
         ...(doSync ? { sync: 'true' } : {}),
       }).toString();
       const res = await api.get(`/attendance/linked-users${qs ? `?${qs}` : ''}`);
       setLinkedUsers(res.users || []);
       setLinkedSyncInfo(res.syncInfo || null);
+      setCycleMeta({ currentCycle: res.currentCycle || null, previousCycle: res.previousCycle || null });
+      if (!targetFrom && res.fromDate) setLinkedFrom(res.fromDate);
+      if (!targetTo && res.toDate) setLinkedTo(res.toDate);
       if (doSync && res.syncInfo) {
         if (res.syncInfo.error) {
           setLinkedError(res.syncInfo.error);
@@ -132,9 +142,9 @@ export default function AttendanceView() {
   }
 
   useEffect(() => {
-    if (tab === 'linked') loadLinked(month);
+    if (tab === 'linked') loadLinked();
     else loadRawReport(rawDate);
-  }, [tab, month, rawDate]);
+  }, [tab, rawDate]);
 
   function openUserDetail(u) {
     setSelectedUser(u);
@@ -216,7 +226,7 @@ export default function AttendanceView() {
           type="button"
           className="btn btn-primary"
           disabled={loadingLinked || syncingLinked || loadingRaw}
-          onClick={() => (tab === 'linked' ? loadLinked(month, true) : loadRawReport(rawDate))}
+          onClick={() => (tab === 'linked' ? loadLinked({ from: linkedFrom, to: linkedTo }, true) : loadRawReport(rawDate))}
         >
           {(loadingLinked || syncingLinked || loadingRaw) ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
         </button>
@@ -235,15 +245,17 @@ export default function AttendanceView() {
       {tab === 'linked' && (
         <>
           <div className="card filter-bar" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <CycleRangeBar
+              fromDate={linkedFrom}
+              toDate={linkedTo}
+              setFromDate={setLinkedFrom}
+              setToDate={setLinkedTo}
+              currentCycle={cycleMeta.currentCycle}
+              previousCycle={cycleMeta.previousCycle}
+              onApply={(f, t) => loadLinked({ from: f, to: t }, false)}
+              disabled={loadingLinked || syncingLinked}
+            />
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Month:</label>
-              <input
-                type="month"
-                className="form-control"
-                style={{ width: 'auto' }}
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-              />
               <input
                 className="form-control"
                 style={{ minWidth: 230 }}
@@ -251,10 +263,10 @@ export default function AttendanceView() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              <Link to="/employees" className="btn btn-secondary btn-sm">
+                Link Employees in Directory
+              </Link>
             </div>
-            <Link to="/employees" className="btn btn-secondary btn-sm">
-              Link Employees in Directory
-            </Link>
           </div>
 
           {linkedError && (

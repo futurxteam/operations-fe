@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, Clock, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
 import { api } from '../api';
+import CycleRangeBar from './CycleRangeBar';
 
 function formatDuration(mins = 0) {
   const m = Math.max(0, Number(mins) || 0);
@@ -28,6 +29,9 @@ export default function MyWorkLeaveView() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
+  const [viewFrom, setViewFrom] = useState('');
+  const [viewTo, setViewTo] = useState('');
+
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [leaveType, setLeaveType] = useState('PAID_LEAVE');
@@ -35,12 +39,18 @@ export default function MyWorkLeaveView() {
   const [submitting, setSubmitting] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
 
-  async function load() {
+  async function load(customFrom = viewFrom, customTo = viewTo) {
     setLoading(true);
     setError('');
     try {
-      const res = await api.get('/leaves/my');
+      const qs = new URLSearchParams({
+        ...(customFrom ? { from: customFrom } : {}),
+        ...(customTo ? { to: customTo } : {}),
+      }).toString();
+      const res = await api.get(`/leaves/my${qs ? `?${qs}` : ''}`);
       setData(res);
+      if (!customFrom && res.viewRange?.fromDate) setViewFrom(res.viewRange.fromDate);
+      if (!customTo && res.viewRange?.toDate) setViewTo(res.viewRange.toDate);
       if (res.paidLeaveBalance?.noPaidLeaveLeft) {
         setLeaveType('UNPAID_LEAVE');
       } else {
@@ -121,10 +131,24 @@ export default function MyWorkLeaveView() {
         <div>
           <h2>My Work &amp; Leave</h2>
           <p>
-            Active Cycle: <strong>{cycle?.fromDate || '—'}</strong> to <strong>{cycle?.toDate || '—'}</strong>
+            Viewing: <strong>{data?.viewRange?.fromDate || viewFrom || '—'}</strong> to <strong>{data?.viewRange?.toDate || viewTo || '—'}</strong>
+            {' • '}Active Leave Cycle: <strong>{cycle?.fromDate || '—'}</strong> to <strong>{cycle?.toDate || '—'}</strong>
             {data?.lastSyncedAt && ` • Last synced: ${new Date(data.lastSyncedAt).toLocaleString()}`}
           </p>
         </div>
+      </div>
+
+      <div className="card filter-bar" style={{ marginBottom: 16 }}>
+        <CycleRangeBar
+          fromDate={viewFrom}
+          toDate={viewTo}
+          setFromDate={setViewFrom}
+          setToDate={setViewTo}
+          currentCycle={data?.currentCycle}
+          previousCycle={data?.previousCycle}
+          onApply={(f, t) => load(f, t)}
+          disabled={loading}
+        />
       </div>
 
       {msg && <div className="alert-success" style={{ marginBottom: 16 }}>{msg}</div>}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import CycleRangeBar from './CycleRangeBar';
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -134,15 +135,16 @@ export default function PayrollDetailView() {
       {errMsg && <div className="alert-error">{errMsg}</div>}
 
       <div className="card filter-bar" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>From:</label>
-          <input type="date" className="form-control" style={{ width: 'auto' }} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>To:</label>
-          <input type="date" className="form-control" style={{ width: 'auto' }} value={toDate} onChange={(e) => setToDate(e.target.value)} />
-          <button type="button" className="btn btn-secondary btn-sm" disabled={loading} onClick={() => load(fromDate, toDate)}>
-            Apply Range
-          </button>
-        </div>
+        <CycleRangeBar
+          fromDate={fromDate}
+          toDate={toDate}
+          setFromDate={setFromDate}
+          setToDate={setToDate}
+          currentCycle={data?.currentCycle}
+          previousCycle={data?.previousCycle}
+          onApply={(f, t) => load(f, t, false)}
+          disabled={loading || syncing}
+        />
 
         <form onSubmit={handleSaveSalary} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Monthly Salary (₹):</label>
