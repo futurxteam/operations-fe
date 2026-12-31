@@ -216,29 +216,6 @@ export default function MeetingDetailView() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {(meeting.meetingProvider === 'JITSI' || meeting.meetingJoinUrl) && (
-            <>
-              <button
-                type="button"
-                className={`btn btn-sm ${showVideoRoom ? 'btn-secondary' : 'btn-primary'}`}
-                onClick={() => setShowVideoRoom((v) => !v)}
-              >
-                <Video size={15} /> {showVideoRoom ? 'Hide Video Room' : 'Join Video Call'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  const link = `${window.location.origin}/meetings/${meeting._id}?video=1`;
-                  navigator.clipboard?.writeText(link);
-                  setCopiedJoinLink(true);
-                  setTimeout(() => setCopiedJoinLink(false), 2000);
-                }}
-              >
-                {copiedJoinLink ? <><Check size={14} /> Copied Link</> : <><Copy size={14} /> Share Join Link</>}
-              </button>
-            </>
-          )}
           {hasPermission('meeting.create') && (
             <button
               type="button"
@@ -263,10 +240,6 @@ export default function MeetingDetailView() {
 
       {msg && <div className="alert-success">{msg}</div>}
       {errMsg && <div className="alert-error">{errMsg}</div>}
-
-      {showVideoRoom && (
-        <PeerVideoRoom meeting={meeting} onClose={() => setShowVideoRoom(false)} />
-      )}
 
       <div className="tabs">
         <button className={`tab-btn ${tab === 'agendas' ? 'active' : ''}`} onClick={() => setTab('agendas')}>Agendas ({agendas.length})</button>

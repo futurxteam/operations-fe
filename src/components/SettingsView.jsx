@@ -397,14 +397,6 @@ export default function SettingsView() {
             badge: `${payrollForm.halfDaySalaryPercent}% Half-Day`,
             badgeCls: 'badge-purple',
           },
-          {
-            key: 'videoJitsi',
-            icon: Video,
-            title: 'Video Conferencing (Jitsi)',
-            subtitle: videoForm.jitsiDomain || 'meet.jit.si',
-            badge: 'Jitsi Meet',
-            badgeCls: 'badge-blue',
-          },
         ]
       : []),
   ];
