@@ -70,6 +70,8 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
           },
           configOverwrite: {
             prejoinPageEnabled: false,
+            disableDeepLinking: true,
+            enableClosePage: false,
             startWithAudioMuted: false,
             startWithVideoMuted: false,
           },
@@ -111,9 +113,27 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  const popupRef = useRef(null);
+
   function openJitsiWindow() {
     if (!session?.externalUrl) return;
-    window.open(session.externalUrl, `jitsi_${meeting._id}`, 'width=1100,height=720,noopener,noreferrer');
+    // Open without noopener so we retain a handle to focus/close when closing from workspace
+    const w = window.open(session.externalUrl, `jitsi_${meeting._id}`, 'width=1100,height=720');
+    if (w) {
+      popupRef.current = w;
+      w.focus();
+    }
+  }
+
+  function handleLeaveClose() {
+    try {
+      if (popupRef.current && !popupRef.current.closed) {
+        popupRef.current.close();
+      }
+    } catch {
+      // ignore cross-origin close errors
+    }
+    onClose?.();
   }
 
   const isPublicJitsi = ['meet.jit.si', 'meet.ffmuc.net'].includes(session?.domain);
@@ -163,7 +183,7 @@ export default function JitsiVideoRoom({ meeting, onClose }) {
               {minimized ? <Maximize2 size={15} /> : <Minimize2 size={15} />}
             </button>
           )}
-          <button type="button" className="btn btn-danger btn-sm" onClick={onClose}>
+          <button type="button" className="btn btn-danger btn-sm" onClick={handleLeaveClose}>
             <PhoneOff size={15} /> Close
           </button>
         </div>
