@@ -266,6 +266,24 @@ export default function AttendanceView() {
               <Link to="/employees" className="btn btn-secondary btn-sm">
                 Link Employees in Directory
               </Link>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={loadingLinked || filteredLinked.length === 0}
+                onClick={() => {
+                  const qs = new URLSearchParams({
+                    ...(linkedFrom ? { from: linkedFrom } : {}),
+                    ...(linkedTo ? { to: linkedTo } : {}),
+                    ...(search.trim() ? { search: search.trim() } : {}),
+                  }).toString();
+                  api.downloadFile(
+                    `/attendance/linked-users/export${qs ? `?${qs}` : ''}`,
+                    `attendance-${linkedFrom || 'cycle'}-to-${linkedTo || 'cycle'}.xlsx`
+                  );
+                }}
+              >
+                Export Excel
+              </button>
             </div>
           </div>
 
