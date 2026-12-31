@@ -172,10 +172,16 @@ export default function PayrollView() {
                     <td>₹{(e.summary?.monthlySalary || 0).toLocaleString('en-IN')}</td>
                     <td>{e.summary?.totalWorkingDays || 0}</td>
                     <td>
-                      <span className="badge badge-green">{e.summary?.presentDays || 0}P</span>{' '}
-                      <span className="badge badge-purple">{e.summary?.paidLeaveDays || 0}PL</span>{' '}
-                      <span className="badge badge-amber">{e.summary?.halfDays || 0}H</span>{' '}
-                      <span className="badge badge-red">{e.summary?.absentDays || 0}A</span>
+                      {e.summary?.payrollSkipAttendance ? (
+                        <span className="badge badge-blue">Fixed Pay (Attendance Off)</span>
+                      ) : (
+                        <>
+                          <span className="badge badge-green">{e.summary?.presentDays || 0}P</span>{' '}
+                          <span className="badge badge-purple">{e.summary?.paidLeaveDays || 0}PL</span>{' '}
+                          <span className="badge badge-amber">{e.summary?.halfDays || 0}H</span>{' '}
+                          <span className="badge badge-red">{e.summary?.absentDays || 0}A</span>
+                        </>
+                      )}
                     </td>
                     <td>
                       <strong style={{ color: e.summary?.forwardedToNextCycle ? 'var(--text-muted)' : 'var(--success)' }}>

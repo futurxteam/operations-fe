@@ -20,6 +20,7 @@ export default function PayrollDetailView() {
   const [toDate, setToDate] = useState(searchParams.get('to') || '');
   const [data, setData] = useState(null);
   const [salaryInput, setSalaryInput] = useState('');
+  const [skipAttendance, setSkipAttendance] = useState(false);
   const [savingSalary, setSavingSalary] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
   const [editingDayStatus, setEditingDayStatus] = useState(false);
@@ -45,6 +46,7 @@ export default function PayrollDetailView() {
       const res = await api.get(`/payroll/employee/${userId}${qs ? `?${qs}` : ''}`);
       setData(res);
       setSalaryInput(String(res.summary?.monthlySalary ?? 0));
+      setSkipAttendance(Boolean(res.user?.payrollSkipAttendance));
       if (!customFrom && res.fromDate) setFromDate(res.fromDate);
       if (!customTo && res.toDate) setToDate(res.toDate);
       if (doSync && res.syncInfo) {
@@ -74,8 +76,11 @@ export default function PayrollDetailView() {
     setMsg('');
     setErrMsg('');
     try {
-      await api.put(`/payroll/employee/${userId}/salary`, { monthlySalary: Number(salaryInput) || 0 });
-      setMsg('Monthly salary updated.');
+      await api.put(`/payroll/employee/${userId}/salary`, {
+        monthlySalary: Number(salaryInput) || 0,
+        payrollSkipAttendance: skipAttendance,
+      });
+      setMsg(skipAttendance ? 'Fixed payout saved (attendance deductions turned off).' : 'Monthly salary updated.');
       await load(fromDate, toDate);
     } catch (err) {
       setErrMsg(err.message || 'Failed to update salary');
@@ -147,8 +152,18 @@ export default function PayrollDetailView() {
           disabled={loading || syncing}
         />
 
-        <form onSubmit={handleSaveSalary} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Monthly Salary (₹):</label>
+        <form onSubmit={handleSaveSalary} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={skipAttendance}
+              onChange={(e) => setSkipAttendance(e.target.checked)}
+            />
+            Turn Off Attendance (Fixed Pay)
+          </label>
+          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+            {skipAttendance ? 'Fixed Amount (₹):' : 'Monthly Salary (₹):'}
+          </label>
           <input
             type="number"
             min={0}
@@ -193,7 +208,9 @@ export default function PayrollDetailView() {
               ₹{summary.receivableSalary.toLocaleString('en-IN')}
             </div>
             <div className="stat-sub">
-              {summary.forwardedToNextCycle
+              {summary.payrollSkipAttendance
+                ? 'Fixed payout (attendance off)'
+                : summary.forwardedToNextCycle
                 ? `Forwarded to next cycle (< ${summary.minOnboardingDays}d from onboard)`
                 : (summary.overtimePay || 0) > 0
                 ? `Includes +₹${summary.overtimePay.toLocaleString('en-IN')} (${summary.overtimeClasses} OT classes)`
@@ -203,70 +220,80 @@ export default function PayrollDetailView() {
         </div>
       )}
 
-      <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
-          <div>
-            <h3>Attendance &amp; Payroll Calendar</h3>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              Click any working day to manually adjust its status (Present / Half Day / Absent).
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.78rem' }}>
-            <span className="badge badge-green">Present</span>
-            <span className="badge badge-purple">Paid Leave</span>
-            <span className="badge badge-amber">Half Day</span>
-            <span className="badge badge-red">Absent</span>
-            <span className="badge badge-slate">Non-Working</span>
-          </div>
+      {summary?.payrollSkipAttendance ? (
+        <div className="card">
+          <h3>Fixed Pay Mode Active</h3>
+          <p style={{ color: 'var(--text-muted)', marginTop: 6 }}>
+            Attendance deductions are turned off for this employee. They will receive{' '}
+            <strong>₹{(summary.monthlySalary || 0).toLocaleString('en-IN')}</strong> every cycle (included in Total Receivable Payroll).
+          </p>
         </div>
+      ) : (
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h3>Attendance &amp; Payroll Calendar</h3>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Click any working day to view Check-In/Out or adjust its status.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.78rem' }}>
+              <span className="badge badge-green">Present</span>
+              <span className="badge badge-purple">Paid Leave</span>
+              <span className="badge badge-amber">Half Day</span>
+              <span className="badge badge-red">Absent</span>
+              <span className="badge badge-slate">Non-Working</span>
+            </div>
+          </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(135px, 1fr))', gap: 10 }}>
-          {calendar.map((day) => {
-            const st = DAY_STYLE[day.dayStatus] || DAY_STYLE.NON_WORKING;
-            return (
-              <button
-                key={day.date}
-                type="button"
-                disabled={!day.isWorkingDay}
-                onClick={() => {
-                  setSelectedDay(day);
-                  setEditingDayStatus(false);
-                  setOverrideStatus(day.dayStatus === 'NON_WORKING' ? 'PRESENT' : day.dayStatus);
-                  setOverrideNote(day.note || '');
-                }}
-                style={{
-                  textAlign: 'left',
-                  padding: 10,
-                  borderRadius: 10,
-                  background: st.bg,
-                  border: `1px solid ${st.border}`,
-                  color: st.color,
-                  cursor: day.isWorkingDay ? 'pointer' : 'default',
-                  opacity: day.isWorkingDay ? 1 : 0.75,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700 }}>
-                  <span>{day.date.slice(5)}</span>
-                  <span>{WEEKDAY_NAMES[day.weekday]}</span>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: '0.86rem', marginTop: 4 }}>
-                  {st.label} {day.isManual ? '✎' : ''}
-                </div>
-                {day.checkIn && (
-                  <div style={{ fontSize: '0.72rem', marginTop: 4 }}>
-                    In: {day.checkIn.slice(0, 5)} {day.checkOut ? `• Out: ${day.checkOut.slice(0, 5)}` : ''}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(135px, 1fr))', gap: 10 }}>
+            {calendar.map((day) => {
+              const st = DAY_STYLE[day.dayStatus] || DAY_STYLE.NON_WORKING;
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  disabled={!day.isWorkingDay}
+                  onClick={() => {
+                    setSelectedDay(day);
+                    setEditingDayStatus(false);
+                    setOverrideStatus(day.dayStatus === 'NON_WORKING' ? 'PRESENT' : day.dayStatus);
+                    setOverrideNote(day.note || '');
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    padding: 10,
+                    borderRadius: 10,
+                    background: st.bg,
+                    border: `1px solid ${st.border}`,
+                    color: st.color,
+                    cursor: day.isWorkingDay ? 'pointer' : 'default',
+                    opacity: day.isWorkingDay ? 1 : 0.75,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700 }}>
+                    <span>{day.date.slice(5)}</span>
+                    <span>{WEEKDAY_NAMES[day.weekday]}</span>
                   </div>
-                )}
-                {day.note && (
-                  <div style={{ fontSize: '0.7rem', marginTop: 2, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {day.note}
+                  <div style={{ fontWeight: 700, fontSize: '0.86rem', marginTop: 4 }}>
+                    {st.label} {day.isManual ? '✎' : ''}
                   </div>
-                )}
-              </button>
-            );
-          })}
+                  {day.checkIn && (
+                    <div style={{ fontSize: '0.72rem', marginTop: 4 }}>
+                      In: {day.checkIn.slice(0, 5)} {day.checkOut ? `• Out: ${day.checkOut.slice(0, 5)}` : ''}
+                    </div>
+                  )}
+                  {day.note && (
+                    <div style={{ fontSize: '0.7rem', marginTop: 2, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {day.note}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {selectedDay && (
         <div className="modal-backdrop" onClick={() => !savingDay && setSelectedDay(null)}>
