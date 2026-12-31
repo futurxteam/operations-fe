@@ -9,6 +9,7 @@ import {
   Users,
   Building2,
   Clock,
+  Wallet,
   ArrowLeftRight,
   FileBarChart,
   ShieldCheck,
@@ -82,6 +83,9 @@ export default function AppLayout() {
           <NavLink to="/my-portal" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CheckSquare size={17} /> My Task Portal
           </NavLink>
+          <NavLink to="/my-attendance" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <Clock size={17} /> My Attendance
+          </NavLink>
           <NavLink to="/meetings" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <CalendarDays size={17} /> Meetings & PDCA
           </NavLink>
@@ -97,7 +101,7 @@ export default function AppLayout() {
             </NavLink>
           )}
 
-          {(hasPermission('employee.manage') || hasPermission('department.manage') || hasPermission('report.organization') || hasPermission('report.department')) && (
+          {(hasPermission('employee.manage') || hasPermission('department.manage') || hasPermission('report.organization') || hasPermission('report.department') || user?.employeeType === 'HR') && (
             <div className="nav-section-label">Management</div>
           )}
           {(hasPermission('report.organization') || hasPermission('report.department')) && (
@@ -113,6 +117,11 @@ export default function AppLayout() {
           {(hasPermission('employee.manage') || hasPermission('organization.manage')) && (
             <NavLink to="/attendance" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <Clock size={17} /> Employee Attendance
+            </NavLink>
+          )}
+          {(user?.isSystemAdmin || user?.scope === 'ORG' || hasPermission('organization.manage') || user?.employeeType === 'HR') && (
+            <NavLink to="/payroll" onClick={closeMobile} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <Wallet size={17} /> Payroll
             </NavLink>
           )}
           {hasPermission('department.manage') && (

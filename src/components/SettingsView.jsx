@@ -37,6 +37,20 @@ export default function SettingsView() {
   const [hikForm, setHikForm] = useState({ token: '', tokenExpiresAt: '' });
   const [savingHik, setSavingHik] = useState(false);
   const [generatingHik, setGeneratingHik] = useState(false);
+  const [slaForm, setSlaForm] = useState({
+    expectedArrivalTime: '09:30',
+    graceMinutes: 15,
+    expectedWorkHours: 8,
+    halfDayHours: 4,
+  });
+  const [savingSla, setSavingSla] = useState(false);
+  const [payrollForm, setPayrollForm] = useState({
+    workingDays: [1, 2, 3, 4, 5, 6],
+    cycleStartDay: 25,
+    cycleEndDay: 25,
+    halfDaySalaryPercent: 50,
+  });
+  const [savingPayroll, setSavingPayroll] = useState(false);
 
   const [msg, setMsg] = useState('');
   const [errMsg, setErrMsg] = useState('');
@@ -63,6 +77,24 @@ export default function SettingsView() {
             setHikForm({
               token: hc.token || '',
               tokenExpiresAt: hc.tokenExpiresAt ? new Date(hc.tokenExpiresAt).toISOString().slice(0, 16) : '',
+            });
+          }
+          const sla = res.organization?.settings?.attendanceSla;
+          if (sla) {
+            setSlaForm({
+              expectedArrivalTime: sla.expectedArrivalTime || '09:30',
+              graceMinutes: Number(sla.graceMinutes ?? 15),
+              expectedWorkHours: Number(sla.expectedWorkHours ?? 8),
+              halfDayHours: Number(sla.halfDayHours ?? 4),
+            });
+          }
+          const pc = res.organization?.settings?.payrollConfig;
+          if (pc) {
+            setPayrollForm({
+              workingDays: Array.isArray(pc.workingDays) && pc.workingDays.length ? pc.workingDays.map(Number) : [1, 2, 3, 4, 5, 6],
+              cycleStartDay: Number(pc.cycleStartDay || 25),
+              cycleEndDay: Number(pc.cycleEndDay || 25),
+              halfDaySalaryPercent: pc.halfDaySalaryPercent !== undefined ? Number(pc.halfDaySalaryPercent) : 50,
             });
           }
           const ec = res.organization?.settings?.emailConfig;
@@ -193,6 +225,54 @@ export default function SettingsView() {
       setErrMsg(err.message || 'Failed to generate Hik-Connect token');
     } finally {
       setGeneratingHik(false);
+    }
+  }
+
+  async function handleSaveSla(e) {
+    e.preventDefault();
+    setSavingSla(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.put('/organizations/current', {
+        settings: {
+          attendanceSla: {
+            expectedArrivalTime: slaForm.expectedArrivalTime || '09:30',
+            graceMinutes: Number(slaForm.graceMinutes) || 0,
+            expectedWorkHours: Number(slaForm.expectedWorkHours) || 8,
+            halfDayHours: Number(slaForm.halfDayHours) || 4,
+          },
+        },
+      });
+      setMsg('Attendance work hour & arrival SLA settings saved.');
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to save SLA settings');
+    } finally {
+      setSavingSla(false);
+    }
+  }
+
+  async function handleSavePayroll(e) {
+    e.preventDefault();
+    setSavingPayroll(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.put('/organizations/current', {
+        settings: {
+          payrollConfig: {
+            workingDays: payrollForm.workingDays,
+            cycleStartDay: Math.max(1, Math.min(31, Number(payrollForm.cycleStartDay) || 25)),
+            cycleEndDay: Math.max(1, Math.min(31, Number(payrollForm.cycleEndDay) || 25)),
+            halfDaySalaryPercent: Math.max(0, Math.min(100, Number(payrollForm.halfDaySalaryPercent) ?? 50)),
+          },
+        },
+      });
+      setMsg('Payroll cycle, working days & half-day settings saved.');
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to save payroll settings');
+    } finally {
+      setSavingPayroll(false);
     }
   }
 
@@ -435,6 +515,139 @@ export default function SettingsView() {
                 </div>
                 <button type="submit" className="btn btn-secondary" disabled={savingHik || generatingHik}>
                   {savingHik ? <><span className="spinner" /> Saving...</> : 'Save Token & Expiry'}
+                </button>
+              </form>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginBottom: 12 }}>Attendance Work Hour &amp; Arrival SLA</h3>
+              <form onSubmit={handleSaveSla}>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>Expected Arrival Time</label>
+                    <input
+                      type="time"
+                      className="form-control"
+                      value={slaForm.expectedArrivalTime}
+                      onChange={(e) => setSlaForm({ ...slaForm, expectedArrivalTime: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Grace Period (Minutes)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={120}
+                      className="form-control"
+                      value={slaForm.graceMinutes}
+                      onChange={(e) => setSlaForm({ ...slaForm, graceMinutes: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>Expected Work Hours / Day</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={24}
+                      step="0.5"
+                      className="form-control"
+                      value={slaForm.expectedWorkHours}
+                      onChange={(e) => setSlaForm({ ...slaForm, expectedWorkHours: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Half-Day Threshold (Hours)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      step="0.5"
+                      className="form-control"
+                      value={slaForm.halfDayHours}
+                      onChange={(e) => setSlaForm({ ...slaForm, halfDayHours: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={savingSla}>
+                  {savingSla ? <><span className="spinner" /> Saving...</> : 'Save SLA Settings'}
+                </button>
+              </form>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginBottom: 12 }}>Payroll Cycle &amp; Working Days (Admin)</h3>
+              <form onSubmit={handleSavePayroll}>
+                <div className="form-group">
+                  <label>Working Days of the Week</label>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
+                    {[
+                      { d: 0, label: 'Sun' },
+                      { d: 1, label: 'Mon' },
+                      { d: 2, label: 'Tue' },
+                      { d: 3, label: 'Wed' },
+                      { d: 4, label: 'Thu' },
+                      { d: 5, label: 'Fri' },
+                      { d: 6, label: 'Sat' },
+                    ].map((wd) => {
+                      const checked = payrollForm.workingDays.includes(wd.d);
+                      return (
+                        <label key={wd.d} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.84rem', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? [...payrollForm.workingDays, wd.d]
+                                : payrollForm.workingDays.filter((x) => x !== wd.d);
+                              setPayrollForm({ ...payrollForm, workingDays: next });
+                            }}
+                          />
+                          <span>{wd.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="grid-2">
+                  <div className="form-group">
+                    <label>Cycle Start Day (of Month)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={31}
+                      className="form-control"
+                      value={payrollForm.cycleStartDay}
+                      onChange={(e) => setPayrollForm({ ...payrollForm, cycleStartDay: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Cycle End Day (of Next/Same Month)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={31}
+                      className="form-control"
+                      value={payrollForm.cycleEndDay}
+                      onChange={(e) => setPayrollForm({ ...payrollForm, cycleEndDay: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label>Half-Day Salary Percentage (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="form-control"
+                    style={{ maxWidth: 160 }}
+                    value={payrollForm.halfDaySalaryPercent}
+                    onChange={(e) => setPayrollForm({ ...payrollForm, halfDaySalaryPercent: e.target.value })}
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary" disabled={savingPayroll}>
+                  {savingPayroll ? <><span className="spinner" /> Saving...</> : 'Save Payroll Settings'}
                 </button>
               </form>
             </div>

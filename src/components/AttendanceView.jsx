@@ -3,49 +3,144 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 
+function getCurrentIstMonth() {
+  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 7);
+}
+
 function getYesterdayIst() {
-  const d = new Date(Date.now() + 5.5 * 3600 * 1000 - 86400 * 1000);
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.now() + 5.5 * 3600 * 1000 - 86400 * 1000).toISOString().slice(0, 10);
+}
+
+function formatDuration(mins = 0) {
+  const m = Math.max(0, Number(mins) || 0);
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return `${h}h ${String(rem).padStart(2, '0')}m`;
+}
+
+function AttendanceStatusBadge({ status }) {
+  const map = {
+    ON_TIME: { cls: 'badge-green', label: 'ON TIME' },
+    LATE: { cls: 'badge-amber', label: 'LATE' },
+    HALF_DAY: { cls: 'badge-red', label: 'HALF DAY' },
+    SINGLE_PUNCH: { cls: 'badge-slate', label: 'SINGLE PUNCH' },
+  };
+  const item = map[status] || { cls: 'badge-slate', label: status || '—' };
+  return <span className={`badge ${item.cls}`}>{item.label}</span>;
 }
 
 export default function AttendanceView() {
   const { hasPermission } = useAuth();
   const canView = hasPermission('employee.manage') || hasPermission('organization.manage');
-  const [date, setDate] = useState(getYesterdayIst);
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [report, setReport] = useState(null);
-  const [error, setError] = useState('');
+  const [tab, setTab] = useState('linked');
 
-  async function loadReport(targetDate = date) {
+  // Linked Employees (Monthly)
+  const [month, setMonth] = useState(getCurrentIstMonth);
+  const [search, setSearch] = useState('');
+  const [linkedUsers, setLinkedUsers] = useState([]);
+  const [loadingLinked, setLoadingLinked] = useState(true);
+  const [linkedError, setLinkedError] = useState('');
+
+  // Employee Detail Drawer
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [detailMonth, setDetailMonth] = useState(getCurrentIstMonth);
+  const [detailFrom, setDetailFrom] = useState('');
+  const [detailTo, setDetailTo] = useState('');
+  const [detailStatus, setDetailStatus] = useState('');
+  const [detailData, setDetailData] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // Raw Biometric Report (By Date)
+  const [rawDate, setRawDate] = useState(getYesterdayIst);
+  const [rawSearch, setRawSearch] = useState('');
+  const [rawReport, setRawReport] = useState(null);
+  const [loadingRaw, setLoadingRaw] = useState(false);
+  const [rawError, setRawError] = useState('');
+
+  async function loadLinked(targetMonth = month) {
     if (!canView) {
-      setLoading(false);
+      setLoadingLinked(false);
       return;
     }
-    setLoading(true);
-    setError('');
+    setLoadingLinked(true);
+    setLinkedError('');
+    try {
+      const res = await api.get(`/attendance/linked-users?month=${encodeURIComponent(targetMonth)}`);
+      setLinkedUsers(res.users || []);
+    } catch (err) {
+      setLinkedError(err.message || 'Failed to load linked employees attendance');
+    } finally {
+      setLoadingLinked(false);
+    }
+  }
+
+  async function loadUserDetail(userId, opts = {}) {
+    setLoadingDetail(true);
+    try {
+      const m = opts.month ?? detailMonth;
+      const f = opts.from ?? detailFrom;
+      const t = opts.to ?? detailTo;
+      const s = opts.status ?? detailStatus;
+      const qs = new URLSearchParams({
+        month: m,
+        ...(f ? { from: f } : {}),
+        ...(t ? { to: t } : {}),
+        ...(s ? { status: s } : {}),
+      }).toString();
+      const res = await api.get(`/attendance/user/${userId}?${qs}`);
+      setDetailData(res);
+    } catch (err) {
+      setLinkedError(err.message || 'Failed to load employee attendance details');
+    } finally {
+      setLoadingDetail(false);
+    }
+  }
+
+  async function loadRawReport(targetDate = rawDate) {
+    if (!canView) return;
+    setLoadingRaw(true);
+    setRawError('');
     try {
       const res = await api.get(`/attendance/report?date=${encodeURIComponent(targetDate)}`);
-      setReport(res);
+      setRawReport(res);
     } catch (err) {
-      setError(err.message || 'Failed to fetch attendance report');
-      setReport(null);
+      setRawError(err.message || 'Failed to fetch raw biometric report');
+      setRawReport(null);
     } finally {
-      setLoading(false);
+      setLoadingRaw(false);
     }
   }
 
   useEffect(() => {
-    loadReport(date);
-  }, [date]);
+    if (tab === 'linked') loadLinked(month);
+    else loadRawReport(rawDate);
+  }, [tab, month, rawDate]);
 
-  function exportCsv() {
-    if (!report?.rows?.length) return;
-    const header = ['Name', 'Group / Dept', 'Person Code', 'Check-In (IST)', 'Check-Out (IST)', 'Punches', 'Device'];
+  function openUserDetail(u) {
+    setSelectedUser(u);
+    setDetailMonth(month);
+    setDetailFrom('');
+    setDetailTo('');
+    setDetailStatus('');
+    loadUserDetail(u._id, { month, from: '', to: '', status: '' });
+  }
+
+  function exportDetailCsv() {
+    if (!detailData?.records?.length) return;
+    const header = ['Date', 'Check-In (IST)', 'Check-Out (IST)', 'Work Duration', 'Late (mins)', 'Status', 'Punches', 'Device'];
     const lines = [
       header.join(','),
-      ...filteredRows.map((r) =>
-        [r.name, r.group, r.personCode, r.checkIn, r.checkOut, r.punchCount, r.device]
+      ...detailData.records.map((r) =>
+        [
+          r.date,
+          r.checkIn || '—',
+          r.checkOut || '—',
+          formatDuration(r.workMinutes),
+          r.lateMinutes || 0,
+          r.status,
+          r.punchCount,
+          r.device || '—',
+        ]
           .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
           .join(',')
       ),
@@ -54,7 +149,7 @@ export default function AttendanceView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `attendance-${report.date}.csv`;
+    a.download = `attendance-${detailData.user?.employeeId || 'emp'}-${detailData.month}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -73,12 +168,18 @@ export default function AttendanceView() {
   }
 
   const q = search.trim().toLowerCase();
-  const filteredRows = (report?.rows || []).filter(
-    (r) =>
+  const filteredLinked = linkedUsers.filter(
+    (u) =>
       !q ||
-      r.name.toLowerCase().includes(q) ||
-      r.group.toLowerCase().includes(q) ||
-      r.personCode.toLowerCase().includes(q)
+      u.name?.toLowerCase().includes(q) ||
+      u.employeeId?.toLowerCase().includes(q) ||
+      u.departmentId?.name?.toLowerCase().includes(q) ||
+      u.biometricLink?.personCode?.toLowerCase().includes(q)
+  );
+
+  const rq = rawSearch.trim().toLowerCase();
+  const filteredRaw = (rawReport?.rows || []).filter(
+    (r) => !rq || r.name.toLowerCase().includes(rq) || r.group.toLowerCase().includes(rq) || r.personCode.toLowerCase().includes(rq)
   );
 
   return (
@@ -86,120 +187,311 @@ export default function AttendanceView() {
       <div className="page-header">
         <div>
           <h2>Employee Attendance</h2>
-          <p>Date-wise biometric Check-In &amp; Check-Out report synced from HikCentral Connect</p>
+          <p>Biometric-linked employee attendance synced live from HikCentral Connect</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={loading || !filteredRows.length}
-            onClick={exportCsv}
-          >
-            Export CSV
-          </button>
-          <button type="button" className="btn btn-primary" disabled={loading} onClick={() => loadReport(date)}>
-            {loading ? <><span className="spinner" /> Loading...</> : 'Refresh Report'}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={loadingLinked || loadingRaw}
+          onClick={() => (tab === 'linked' ? loadLinked(month) : loadRawReport(rawDate))}
+        >
+          {(loadingLinked || loadingRaw) ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
+        </button>
       </div>
 
-      <div className="card filter-bar" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Date:</label>
-          <input
-            type="date"
-            className="form-control"
-            style={{ width: 'auto' }}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          <input
-            className="form-control"
-            style={{ minWidth: 220 }}
-            placeholder="Search name, dept, or code..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        {report?.tokenExpiresAt && (
-          <span className="badge badge-green">
-            Token valid till {new Date(report.tokenExpiresAt).toLocaleString()}
-          </span>
-        )}
+      <div className="tabs">
+        <button className={`tab-btn ${tab === 'linked' ? 'active' : ''}`} onClick={() => setTab('linked')}>
+          Linked Employees ({linkedUsers.length})
+        </button>
+        <button className={`tab-btn ${tab === 'raw' ? 'active' : ''}`} onClick={() => setTab('raw')}>
+          All Biometric Punches (By Date)
+        </button>
       </div>
 
-      {error && (
-        <div className="alert-error" style={{ marginBottom: 16 }}>
-          {error}{' '}
-          <Link to="/settings" style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline', marginLeft: 6 }}>
-            Open Settings
-          </Link>
-        </div>
-      )}
+      {tab === 'linked' && (
+        <>
+          <div className="card filter-bar" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Month:</label>
+              <input
+                type="month"
+                className="form-control"
+                style={{ width: 'auto' }}
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+              />
+              <input
+                className="form-control"
+                style={{ minWidth: 230 }}
+                placeholder="Search employee, dept, or code..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Link to="/employees" className="btn btn-secondary btn-sm">
+              Link Employees in Directory
+            </Link>
+          </div>
 
-      {report && (
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-label">Report Date</div>
-            <div className="stat-value" style={{ fontSize: '1.3rem' }}>{report.date}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Staff Punched</div>
-            <div className="stat-value" style={{ color: 'var(--primary)' }}>{report.totalPeople}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Total Punch Events</div>
-            <div className="stat-value">{report.totalEvents}</div>
-          </div>
-        </div>
-      )}
+          {linkedError && (
+            <div className="alert-error" style={{ marginBottom: 16 }}>
+              {linkedError}{' '}
+              <Link to="/settings" style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline', marginLeft: 6 }}>
+                Open Settings
+              </Link>
+            </div>
+          )}
 
-      <div className="card">
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Group / Dept</th>
-                <th>Person Code</th>
-                <th>Check-In (IST)</th>
-                <th>Check-Out (IST)</th>
-                <th>Punches</th>
-                <th>Device</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="table-empty"><span className="spinner" /> Loading attendance report...</td>
-                </tr>
-              ) : filteredRows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="table-empty">No attendance punches found for {date}.</td>
-                </tr>
-              ) : (
-                filteredRows.map((r) => (
-                  <tr key={r.personId}>
-                    <td><strong>{r.name}</strong></td>
-                    <td>{r.group}</td>
-                    <td>{r.personCode}</td>
-                    <td><span className="badge badge-green">{r.checkIn}</span></td>
-                    <td>
-                      {r.checkOut !== '—' ? (
-                        <span className="badge badge-blue">{r.checkOut}</span>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>—</span>
-                      )}
-                    </td>
-                    <td>{r.punchCount}</td>
-                    <td>{r.device}</td>
+          <div className="card">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Emp ID</th>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Biometric Code</th>
+                    <th>Days Punched</th>
+                    <th>On-Time SLA</th>
+                    <th>Avg Work</th>
+                    <th>Late / Single</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {loadingLinked ? (
+                    <tr>
+                      <td colSpan={8} className="table-empty"><span className="spinner" /> Syncing attendance from HikCentral Connect...</td>
+                    </tr>
+                  ) : filteredLinked.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="table-empty">
+                        No biometric-linked employees found. Link employees in <Link to="/employees">Employees</Link>.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredLinked.map((u) => (
+                      <tr key={u._id} style={{ cursor: 'pointer' }} onClick={() => openUserDetail(u)}>
+                        <td><strong>{u.employeeId}</strong></td>
+                        <td>
+                          <div style={{ fontWeight: 600, color: 'var(--primary)' }}>{u.name}</div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{u.designation}</div>
+                        </td>
+                        <td>{u.departmentId?.name || '—'}</td>
+                        <td><span className="badge badge-purple">{u.biometricLink?.personCode || '—'}</span></td>
+                        <td><strong>{u.summary?.daysPunched || 0}</strong></td>
+                        <td>
+                          <span className={`badge ${(u.summary?.onTimeRate || 0) >= 80 ? 'badge-green' : 'badge-amber'}`}>
+                            {u.summary?.onTimeRate || 0}%
+                          </span>
+                        </td>
+                        <td>{formatDuration(u.summary?.avgWorkMinutes || 0)}</td>
+                        <td>{(u.summary?.lateDays || 0) + (u.summary?.singlePunchDays || 0)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab === 'raw' && (
+        <>
+          <div className="card filter-bar">
+            <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Date:</label>
+            <input type="date" className="form-control" style={{ width: 'auto' }} value={rawDate} onChange={(e) => setRawDate(e.target.value)} />
+            <input
+              className="form-control"
+              style={{ minWidth: 220 }}
+              placeholder="Search name, dept, or code..."
+              value={rawSearch}
+              onChange={(e) => setRawSearch(e.target.value)}
+            />
+          </div>
+
+          {rawError && <div className="alert-error" style={{ marginBottom: 16 }}>{rawError}</div>}
+
+          <div className="card">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Group / Dept</th>
+                    <th>Person Code</th>
+                    <th>Check-In (IST)</th>
+                    <th>Check-Out (IST)</th>
+                    <th>Punches</th>
+                    <th>Device</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loadingRaw ? (
+                    <tr>
+                      <td colSpan={7} className="table-empty"><span className="spinner" /> Loading raw punches...</td>
+                    </tr>
+                  ) : filteredRaw.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="table-empty">No attendance punches found for {rawDate}.</td>
+                    </tr>
+                  ) : (
+                    filteredRaw.map((r) => (
+                      <tr key={r.personId}>
+                        <td><strong>{r.name}</strong></td>
+                        <td>{r.group}</td>
+                        <td>{r.personCode}</td>
+                        <td><span className="badge badge-green">{r.checkIn}</span></td>
+                        <td>{r.checkOut !== '—' ? <span className="badge badge-blue">{r.checkOut}</span> : '—'}</td>
+                        <td>{r.punchCount}</td>
+                        <td>{r.device}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {selectedUser && (
+        <div className="drawer-backdrop" onClick={() => setSelectedUser(null)}>
+          <div className="drawer-panel" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>{selectedUser.name} ({selectedUser.employeeId})</h3>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  {selectedUser.departmentId?.name || '—'} • Biometric Code: {selectedUser.biometricLink?.personCode}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={!detailData?.records?.length} onClick={exportDetailCsv}>
+                  Export CSV
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedUser(null)}>Close</button>
+              </div>
+            </div>
+
+            <div className="filter-bar" style={{ padding: '10px 0', borderBottom: '1px solid var(--border)', marginBottom: 14, flexWrap: 'wrap' }}>
+              <input
+                type="month"
+                className="form-control"
+                style={{ width: 'auto' }}
+                value={detailMonth}
+                onChange={(e) => {
+                  const m = e.target.value;
+                  setDetailMonth(m);
+                  setDetailFrom('');
+                  setDetailTo('');
+                  loadUserDetail(selectedUser._id, { month: m, from: '', to: '' });
+                }}
+              />
+              <input
+                type="date"
+                className="form-control"
+                style={{ width: 'auto' }}
+                value={detailFrom}
+                onChange={(e) => {
+                  setDetailFrom(e.target.value);
+                  loadUserDetail(selectedUser._id, { from: e.target.value });
+                }}
+                title="From Date"
+              />
+              <input
+                type="date"
+                className="form-control"
+                style={{ width: 'auto' }}
+                value={detailTo}
+                onChange={(e) => {
+                  setDetailTo(e.target.value);
+                  loadUserDetail(selectedUser._id, { to: e.target.value });
+                }}
+                title="To Date"
+              />
+              <select
+                className="form-control"
+                style={{ width: 'auto' }}
+                value={detailStatus}
+                onChange={(e) => {
+                  setDetailStatus(e.target.value);
+                  loadUserDetail(selectedUser._id, { status: e.target.value });
+                }}
+              >
+                <option value="">All Statuses</option>
+                <option value="ON_TIME">On Time</option>
+                <option value="LATE">Late</option>
+                <option value="HALF_DAY">Half Day</option>
+                <option value="SINGLE_PUNCH">Single Punch</option>
+              </select>
+            </div>
+
+            {loadingDetail ? (
+              <div style={{ padding: 24, textAlign: 'center' }}><span className="spinner" /> Syncing &amp; loading attendance...</div>
+            ) : detailData ? (
+              <>
+                <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', marginBottom: 16 }}>
+                  <div className="stat-card">
+                    <div className="stat-label">Days Punched</div>
+                    <div className="stat-value" style={{ fontSize: '1.35rem' }}>{detailData.slaSummary.daysPunched}</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">On-Time SLA</div>
+                    <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--success)' }}>{detailData.slaSummary.onTimeRate}%</div>
+                    <div className="stat-sub">Arrival {detailData.slaSummary.sla.expectedArrivalTime} (+{detailData.slaSummary.sla.graceMinutes}m)</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Avg Work / Day</div>
+                    <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--primary)' }}>
+                      {formatDuration(detailData.slaSummary.avgWorkMinutes)}
+                    </div>
+                    <div className="stat-sub">Target {detailData.slaSummary.sla.expectedWorkHours}h / day</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">Late / Single</div>
+                    <div className="stat-value" style={{ fontSize: '1.35rem', color: 'var(--danger)' }}>
+                      {detailData.slaSummary.lateDays} / {detailData.slaSummary.singlePunchDays}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Check-In</th>
+                        <th>Check-Out</th>
+                        <th>Work</th>
+                        <th>Late</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detailData.records.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="table-empty">No punches recorded for this filter.</td>
+                        </tr>
+                      ) : (
+                        detailData.records.map((r) => (
+                          <tr key={r._id || r.date}>
+                            <td style={{ whiteSpace: 'nowrap' }}><strong>{r.date}</strong></td>
+                            <td><span className="badge badge-green">{r.checkIn || '—'}</span></td>
+                            <td>{r.checkOut ? <span className="badge badge-blue">{r.checkOut}</span> : '—'}</td>
+                            <td>{formatDuration(r.workMinutes)}</td>
+                            <td>{r.lateMinutes > 0 ? `${r.lateMinutes}m` : '—'}</td>
+                            <td><AttendanceStatusBadge status={r.status} /></td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

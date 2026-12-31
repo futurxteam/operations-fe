@@ -25,15 +25,20 @@ export default function EmployeesView() {
     designation: '',
     departmentId: '',
     employeeType: 'STAFF',
+    monthlySalary: '',
     roleIds: [],
     status: 'ACTIVE',
     password: '',
     lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
     salesLink: { linked: false, salesUserId: null, salesEmail: null, salesRole: null, syncedAt: null },
+    biometricLink: { linked: false, hikPersonId: null, personCode: null, hikName: null, hikGroup: null, syncedAt: null },
   });
   const [linkTarget, setLinkTarget] = useState('SALES');
   const [editLinkStatus, setEditLinkStatus] = useState('');
   const [checkingEditLink, setCheckingEditLink] = useState(false);
+  const [bioQuery, setBioQuery] = useState('');
+  const [bioResults, setBioResults] = useState([]);
+  const [searchingBio, setSearchingBio] = useState(false);
   const [editError, setEditError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -47,6 +52,7 @@ export default function EmployeesView() {
     password: '',
     designation: 'Employee',
     employeeType: 'STAFF',
+    monthlySalary: '',
     lmsLink: { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
     departmentId: '',
     roleIds: [],
@@ -141,6 +147,8 @@ export default function EmployeesView() {
     setConfirmDelete(false);
     setLinkTarget(u.employeeType === 'FACULTY' ? 'LMS' : 'SALES');
     setEditLinkStatus('');
+    setBioQuery(u.name || '');
+    setBioResults([]);
     const parts = String(u.name || '').trim().split(/\s+/);
     const derivedFirst = u.firstName || parts[0] || '';
     const derivedLast = u.lastName !== undefined && u.lastName !== '' ? u.lastName : parts.slice(1).join(' ');
@@ -150,12 +158,30 @@ export default function EmployeesView() {
       designation: u.designation || '',
       departmentId: u.departmentId?._id || u.departmentId || '',
       employeeType: u.employeeType || 'STAFF',
+      monthlySalary: u.monthlySalary ?? '',
       roleIds: (u.roleIds || []).map((r) => r._id || r),
       status: u.status || 'ACTIVE',
       password: '',
       lmsLink: u.lmsLink || { linked: false, lmsFacultyId: null, lmsEmail: null, syncedAt: null },
       salesLink: u.salesLink || { linked: false, salesUserId: null, salesEmail: null, salesRole: null, syncedAt: null },
+      biometricLink: u.biometricLink || { linked: false, hikPersonId: null, personCode: null, hikName: null, hikGroup: null, syncedAt: null },
     });
+  }
+
+  async function handleSearchBiometric() {
+    setSearchingBio(true);
+    setEditLinkStatus('');
+    try {
+      const res = await api.get(`/users/biometric-lookup?q=${encodeURIComponent(bioQuery.trim())}`);
+      setBioResults(res.persons || []);
+      if (!(res.persons || []).length) {
+        setEditLinkStatus('No matching biometric profiles found in HikCentral Connect.');
+      }
+    } catch (err) {
+      setEditLinkStatus(err.message || 'Biometric search failed');
+    } finally {
+      setSearchingBio(false);
+    }
   }
 
   async function handleLinkExternal() {
@@ -221,10 +247,12 @@ export default function EmployeesView() {
         designation: editForm.designation,
         departmentId: editForm.departmentId || null,
         employeeType: editForm.employeeType,
+        monthlySalary: Number(editForm.monthlySalary) || 0,
         roleIds: editForm.roleIds,
         status: editForm.status,
         lmsLink: editForm.lmsLink,
         salesLink: editForm.salesLink,
+        biometricLink: editForm.biometricLink,
       };
       if (editForm.password && editForm.password.length >= 6) {
         payload.password = editForm.password;
@@ -312,6 +340,9 @@ export default function EmployeesView() {
                         )}
                         {u.salesLink?.linked && (
                           <span className="badge badge-blue" style={{ marginLeft: 4 }}>Sales Linked</span>
+                        )}
+                        {u.biometricLink?.linked && (
+                          <span className="badge badge-purple" style={{ marginLeft: 4 }}>Biometric</span>
                         )}
                       </td>
                       <td>{u.departmentId?.name || '—'}</td>
@@ -412,9 +443,21 @@ export default function EmployeesView() {
                     <select className="form-control" value={form.employeeType} onChange={(e) => setForm({ ...form, employeeType: e.target.value })}>
                       <option value="STAFF">Staff</option>
                       <option value="FACULTY">Faculty (LMS Linked)</option>
+                      <option value="HR">HR</option>
                     </select>
                   </div>
                 )}
+              </div>
+              <div className="form-group">
+                <label>Monthly Salary (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="form-control"
+                  placeholder="e.g. 25000"
+                  value={form.monthlySalary}
+                  onChange={(e) => setForm({ ...form, monthlySalary: e.target.value })}
+                />
               </div>
               {!isRoleAdmin(roles.find((r) => r._id === form.roleIds[0])) && form.employeeType === 'FACULTY' && (
                 <div className="form-group" style={{ padding: 10, background: '#f8fafc', borderRadius: 8, border: '1px solid var(--border)' }}>
@@ -499,9 +542,21 @@ export default function EmployeesView() {
                     <select className="form-control" value={editForm.employeeType} onChange={(e) => setEditForm({ ...editForm, employeeType: e.target.value })}>
                       <option value="STAFF">Staff</option>
                       <option value="FACULTY">Faculty (LMS Linked)</option>
+                      <option value="HR">HR</option>
                     </select>
                   </div>
                 )}
+              </div>
+              <div className="form-group">
+                <label>Monthly Salary (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  className="form-control"
+                  placeholder="e.g. 25000"
+                  value={editForm.monthlySalary}
+                  onChange={(e) => setEditForm({ ...editForm, monthlySalary: e.target.value })}
+                />
               </div>
               <div className="grid-2">
                 <div className="form-group">
@@ -543,7 +598,7 @@ export default function EmployeesView() {
                   </div>
                 </div>
 
-                {(editForm.salesLink?.linked || editForm.lmsLink?.linked) && (
+                {(editForm.salesLink?.linked || editForm.lmsLink?.linked || editForm.biometricLink?.linked) && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                     {editForm.salesLink?.linked && (
                       <span className="badge badge-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -571,8 +626,82 @@ export default function EmployeesView() {
                         </button>
                       </span>
                     )}
+                    {editForm.biometricLink?.linked && (
+                      <span className="badge badge-purple" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        Biometric ({editForm.biometricLink.hikName || editForm.biometricLink.personCode})
+                        <button
+                          type="button"
+                          onClick={() => setEditForm((prev) => ({ ...prev, biometricLink: { linked: false, hikPersonId: null, personCode: null, hikName: null, hikGroup: null, syncedAt: null } }))}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', fontWeight: 700, padding: 0 }}
+                          title="Unlink Biometric"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
                   </div>
                 )}
+
+                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 6 }}>
+                    Connect to Biometric (HikCentral Connect)
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      className="form-control"
+                      style={{ fontSize: '0.82rem', padding: '5px 8px' }}
+                      placeholder="Search Hik-Connect name, code, or dept..."
+                      value={bioQuery}
+                      onChange={(e) => setBioQuery(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={searchingBio}
+                      onClick={handleSearchBiometric}
+                    >
+                      {searchingBio ? <><span className="spinner" /> Searching...</> : 'Search'}
+                    </button>
+                  </div>
+                  {bioResults.length > 0 && (
+                    <div style={{ marginTop: 8, maxHeight: 150, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 6, background: '#fff' }}>
+                      {bioResults.map((p) => (
+                        <div
+                          key={`${p.hikPersonId}-${p.personCode}`}
+                          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', borderBottom: '1px solid var(--border)', fontSize: '0.8rem', gap: 8 }}
+                        >
+                          <div>
+                            <strong>{p.name}</strong>
+                            <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+                              {p.group || '—'} • Code: {p.personCode || '—'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => {
+                              setEditForm((prev) => ({
+                                ...prev,
+                                biometricLink: {
+                                  linked: true,
+                                  hikPersonId: p.hikPersonId,
+                                  personCode: p.personCode,
+                                  hikName: p.name,
+                                  hikGroup: p.group,
+                                  syncedAt: new Date().toISOString(),
+                                },
+                              }));
+                              setBioResults([]);
+                              setEditLinkStatus(`Linked biometric profile: ${p.name} (${p.personCode}). Click Save Changes to apply.`);
+                            }}
+                          >
+                            Link
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {editLinkStatus && (
                   <div style={{ fontSize: '0.8rem', marginTop: 6, color: 'var(--text-muted)' }}>

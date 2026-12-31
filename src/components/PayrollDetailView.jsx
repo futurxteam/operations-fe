@@ -1,0 +1,274 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { api } from '../api';
+
+const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const DAY_STYLE = {
+  PRESENT: { bg: '#dcfce7', border: '#86efac', color: '#166534', label: 'Present' },
+  HALF_DAY: { bg: '#ffedd5', border: '#fdba74', color: '#9a3412', label: 'Half Day' },
+  ABSENT: { bg: '#fee2e2', border: '#fca5a5', color: '#991b1b', label: 'Absent' },
+  NON_WORKING: { bg: '#f1f5f9', border: '#cbd5e1', color: '#64748b', label: 'Off Day' },
+};
+
+export default function PayrollDetailView() {
+  const { userId } = useParams();
+  const [searchParams] = useSearchParams();
+  const [fromDate, setFromDate] = useState(searchParams.get('from') || '');
+  const [toDate, setToDate] = useState(searchParams.get('to') || '');
+  const [data, setData] = useState(null);
+  const [salaryInput, setSalaryInput] = useState('');
+  const [savingSalary, setSavingSalary] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(null);
+  const [overrideStatus, setOverrideStatus] = useState('PRESENT');
+  const [overrideNote, setOverrideNote] = useState('');
+  const [savingDay, setSavingDay] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
+
+  async function load(customFrom = fromDate, customTo = toDate) {
+    setLoading(true);
+    setErrMsg('');
+    try {
+      const qs = new URLSearchParams({
+        ...(customFrom ? { from: customFrom } : {}),
+        ...(customTo ? { to: customTo } : {}),
+      }).toString();
+      const res = await api.get(`/payroll/employee/${userId}${qs ? `?${qs}` : ''}`);
+      setData(res);
+      setSalaryInput(String(res.summary?.monthlySalary ?? 0));
+      if (!customFrom && res.fromDate) setFromDate(res.fromDate);
+      if (!customTo && res.toDate) setToDate(res.toDate);
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to load employee payroll');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [userId]);
+
+  async function handleSaveSalary(e) {
+    e.preventDefault();
+    setSavingSalary(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.put(`/payroll/employee/${userId}/salary`, { monthlySalary: Number(salaryInput) || 0 });
+      setMsg('Monthly salary updated.');
+      await load(fromDate, toDate);
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to update salary');
+    } finally {
+      setSavingSalary(false);
+    }
+  }
+
+  async function handleSaveDayOverride(e) {
+    e.preventDefault();
+    if (!selectedDay) return;
+    setSavingDay(true);
+    setMsg('');
+    setErrMsg('');
+    try {
+      await api.patch(`/payroll/employee/${userId}/day`, {
+        date: selectedDay.date,
+        status: overrideStatus,
+        note: overrideNote,
+      });
+      setSelectedDay(null);
+      setMsg(`Updated ${selectedDay.date} to ${overrideStatus}.`);
+      await load(fromDate, toDate);
+    } catch (err) {
+      setErrMsg(err.message || 'Failed to update day status');
+    } finally {
+      setSavingDay(false);
+    }
+  }
+
+  if (loading && !data) {
+    return <div className="card"><span className="spinner" style={{ marginRight: 8 }} />Loading employee payroll calendar...</div>;
+  }
+
+  const emp = data?.user;
+  const summary = data?.summary;
+  const calendar = data?.calendar || [];
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div style={{ fontSize: '0.84rem', marginBottom: 4 }}>
+            <Link to="/payroll" style={{ color: 'var(--primary)' }}>← Back to Payroll List</Link>
+          </div>
+          <h2>{emp?.name} ({emp?.employeeId})</h2>
+          <p>
+            {emp?.departmentId?.name || '—'} • {emp?.designation} • Cycle: <strong>{data?.fromDate}</strong> to <strong>{data?.toDate}</strong>
+          </p>
+        </div>
+      </div>
+
+      {msg && <div className="alert-success">{msg}</div>}
+      {errMsg && <div className="alert-error">{errMsg}</div>}
+
+      <div className="card filter-bar" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>From:</label>
+          <input type="date" className="form-control" style={{ width: 'auto' }} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>To:</label>
+          <input type="date" className="form-control" style={{ width: 'auto' }} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          <button type="button" className="btn btn-secondary btn-sm" disabled={loading} onClick={() => load(fromDate, toDate)}>
+            Apply Range
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveSalary} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Monthly Salary (₹):</label>
+          <input
+            type="number"
+            min={0}
+            className="form-control"
+            style={{ width: 140 }}
+            value={salaryInput}
+            onChange={(e) => setSalaryInput(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary btn-sm" disabled={savingSalary}>
+            {savingSalary ? 'Saving...' : 'Update Salary'}
+          </button>
+        </form>
+      </div>
+
+      {summary && (
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-label">Monthly Salary</div>
+            <div className="stat-value">₹{summary.monthlySalary.toLocaleString('en-IN')}</div>
+            <div className="stat-sub">₹{summary.perDaySalary.toLocaleString('en-IN')} / working day</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Working Days</div>
+            <div className="stat-value">{summary.totalWorkingDays}</div>
+            <div className="stat-sub">Payable: {summary.payableDays} days</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Present / Half / Absent</div>
+            <div className="stat-value" style={{ fontSize: '1.35rem' }}>
+              <span style={{ color: '#166534' }}>{summary.presentDays}</span> /{' '}
+              <span style={{ color: '#9a3412' }}>{summary.halfDays}</span> /{' '}
+              <span style={{ color: '#991b1b' }}>{summary.absentDays}</span>
+            </div>
+            <div className="stat-sub">Half-day rate: {summary.halfDaySalaryPercent}%</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Receivable Salary</div>
+            <div className="stat-value" style={{ color: 'var(--success)' }}>₹{summary.receivableSalary.toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <h3>Attendance &amp; Payroll Calendar</h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Click any working day to manually adjust its status (Present / Half Day / Absent).
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.78rem' }}>
+            <span className="badge badge-green">Present</span>
+            <span className="badge badge-amber">Half Day</span>
+            <span className="badge badge-red">Absent</span>
+            <span className="badge badge-slate">Non-Working</span>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(135px, 1fr))', gap: 10 }}>
+          {calendar.map((day) => {
+            const st = DAY_STYLE[day.dayStatus] || DAY_STYLE.NON_WORKING;
+            return (
+              <button
+                key={day.date}
+                type="button"
+                disabled={!day.isWorkingDay}
+                onClick={() => {
+                  setSelectedDay(day);
+                  setOverrideStatus(day.dayStatus === 'NON_WORKING' ? 'PRESENT' : day.dayStatus);
+                  setOverrideNote(day.note || '');
+                }}
+                style={{
+                  textAlign: 'left',
+                  padding: 10,
+                  borderRadius: 10,
+                  background: st.bg,
+                  border: `1px solid ${st.border}`,
+                  color: st.color,
+                  cursor: day.isWorkingDay ? 'pointer' : 'default',
+                  opacity: day.isWorkingDay ? 1 : 0.75,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700 }}>
+                  <span>{day.date.slice(5)}</span>
+                  <span>{WEEKDAY_NAMES[day.weekday]}</span>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '0.86rem', marginTop: 4 }}>
+                  {st.label} {day.isManual ? '✎' : ''}
+                </div>
+                {day.checkIn && (
+                  <div style={{ fontSize: '0.72rem', marginTop: 4 }}>
+                    In: {day.checkIn.slice(0, 5)} {day.checkOut ? `• Out: ${day.checkOut.slice(0, 5)}` : ''}
+                  </div>
+                )}
+                {day.note && (
+                  <div style={{ fontSize: '0.7rem', marginTop: 2, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {day.note}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {selectedDay && (
+        <div className="modal-backdrop" onClick={() => !savingDay && setSelectedDay(null)}>
+          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Update Day Status — {selectedDay.date}</h3>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedDay(null)}>Close</button>
+            </div>
+            <form onSubmit={handleSaveDayOverride}>
+              <div className="form-group">
+                <label>Payroll Day Status</label>
+                <select className="form-control" value={overrideStatus} onChange={(e) => setOverrideStatus(e.target.value)}>
+                  <option value="PRESENT">Present (Green — 100%)</option>
+                  <option value="HALF_DAY">Half Day (Orange — {data?.payrollConfig?.halfDaySalaryPercent ?? 50}%)</option>
+                  <option value="ABSENT">Absent (Red — 0%)</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Note / Reason (Optional)</label>
+                <input
+                  className="form-control"
+                  placeholder="e.g. Approved leave, biometric missed, half-day permission"
+                  value={overrideNote}
+                  onChange={(e) => setOverrideNote(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary" disabled={savingDay}>
+                  {savingDay ? <><span className="spinner" /> Saving...</> : 'Save & Recalculate'}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setSelectedDay(null)} disabled={savingDay}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

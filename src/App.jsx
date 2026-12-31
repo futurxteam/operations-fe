@@ -11,6 +11,9 @@ import TasksView from './components/TasksView';
 import EisenhowerView from './components/EisenhowerView';
 import EmployeesView from './components/EmployeesView';
 import AttendanceView from './components/AttendanceView';
+import MyAttendanceView from './components/MyAttendanceView';
+import PayrollView from './components/PayrollView';
+import PayrollDetailView from './components/PayrollDetailView';
 import DepartmentsView from './components/DepartmentsView';
 import HandoverView from './components/HandoverView';
 import ReportsView from './components/ReportsView';
@@ -44,6 +47,7 @@ export default function App() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="my-portal" element={<EmployeeDashboard />} />
+            <Route path="my-attendance" element={<MyAttendanceView />} />
             <Route path="meetings" element={<MeetingsView />} />
             <Route path="meetings/:id" element={<MeetingDetailView />} />
             <Route path="tasks" element={<TasksView />} />
@@ -51,6 +55,8 @@ export default function App() {
             <Route path="reviews" element={<ReviewerDashboard />} />
             <Route path="employees" element={<EmployeesView />} />
             <Route path="attendance" element={<AttendanceView />} />
+            <Route path="payroll" element={<PayrollView />} />
+            <Route path="payroll/:userId" element={<PayrollDetailView />} />
             <Route path="departments" element={<DepartmentsView />} />
             <Route path="handover" element={<HandoverView />} />
             <Route path="reports" element={<ReportsView />} />

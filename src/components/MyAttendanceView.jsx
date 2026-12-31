@@ -1,0 +1,204 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+
+function getCurrentIstMonth() {
+  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 7);
+}
+
+function formatDuration(mins = 0) {
+  const m = Math.max(0, Number(mins) || 0);
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return `${h}h ${String(rem).padStart(2, '0')}m`;
+}
+
+function AttendanceStatusBadge({ status }) {
+  const map = {
+    ON_TIME: { cls: 'badge-green', label: 'ON TIME' },
+    LATE: { cls: 'badge-amber', label: 'LATE' },
+    HALF_DAY: { cls: 'badge-red', label: 'HALF DAY' },
+    SINGLE_PUNCH: { cls: 'badge-slate', label: 'SINGLE PUNCH' },
+  };
+  const item = map[status] || { cls: 'badge-slate', label: status || '—' };
+  return <span className={`badge ${item.cls}`}>{item.label}</span>;
+}
+
+export default function MyAttendanceView() {
+  const [month, setMonth] = useState(getCurrentIstMonth);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [status, setStatus] = useState('');
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function load(opts = {}) {
+    setLoading(true);
+    setError('');
+    try {
+      const m = opts.month ?? month;
+      const f = opts.from ?? from;
+      const t = opts.to ?? to;
+      const s = opts.status ?? status;
+      const qs = new URLSearchParams({
+        month: m,
+        ...(f ? { from: f } : {}),
+        ...(t ? { to: t } : {}),
+        ...(s ? { status: s } : {}),
+      }).toString();
+      const res = await api.get(`/attendance/my?${qs}`);
+      setData(res);
+    } catch (err) {
+      setError(err.message || 'Failed to load attendance');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [month, from, to, status]);
+
+  if (loading && !data) {
+    return <div className="card"><span className="spinner" style={{ marginRight: 8 }} />Syncing your biometric attendance...</div>;
+  }
+
+  const sla = data?.slaSummary;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2>My Attendance</h2>
+          <p>Monthly biometric Check-In, Check-Out &amp; SLA summary</p>
+        </div>
+        <button type="button" className="btn btn-primary" disabled={loading} onClick={() => load()}>
+          {loading ? <><span className="spinner" /> Syncing...</> : 'Sync & Refresh'}
+        </button>
+      </div>
+
+      {error && <div className="alert-error" style={{ marginBottom: 16 }}>{error}</div>}
+
+      {data && !data.linked ? (
+        <div className="card">
+          <h3>Biometric Account Not Linked</h3>
+          <p style={{ color: 'var(--text-muted)', marginTop: 6 }}>
+            Your account is not linked to the HikCentral Connect biometric system yet. Please contact your Administrator.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="card filter-bar" style={{ flexWrap: 'wrap' }}>
+            <label style={{ fontSize: '0.84rem', fontWeight: 600 }}>Month:</label>
+            <input
+              type="month"
+              className="form-control"
+              style={{ width: 'auto' }}
+              value={month}
+              onChange={(e) => {
+                setMonth(e.target.value);
+                setFrom('');
+                setTo('');
+              }}
+            />
+            <input
+              type="date"
+              className="form-control"
+              style={{ width: 'auto' }}
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              title="From Date"
+            />
+            <input
+              type="date"
+              className="form-control"
+              style={{ width: 'auto' }}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              title="To Date"
+            />
+            <select className="form-control filter-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">All Statuses</option>
+              <option value="ON_TIME">On Time</option>
+              <option value="LATE">Late</option>
+              <option value="HALF_DAY">Half Day</option>
+              <option value="SINGLE_PUNCH">Single Punch</option>
+            </select>
+          </div>
+
+          {sla && (
+            <div className="stats-grid">
+              <div className="stat-card">
+                <div className="stat-label">Days Punched</div>
+                <div className="stat-value" style={{ color: 'var(--primary)' }}>{sla.daysPunched}</div>
+                <div className="stat-sub">On Time: {sla.onTimeDays} days</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">On-Time SLA</div>
+                <div className="stat-value" style={{ color: sla.onTimeRate >= 80 ? 'var(--success)' : 'var(--warning)' }}>
+                  {sla.onTimeRate}%
+                </div>
+                <div className="stat-sub">Arrival {sla.sla.expectedArrivalTime} (+{sla.sla.graceMinutes}m grace)</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Avg Work / Day</div>
+                <div className="stat-value">{formatDuration(sla.avgWorkMinutes)}</div>
+                <div className="stat-sub">Target: {sla.sla.expectedWorkHours}h / day</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Late / Single Punch</div>
+                <div className="stat-value" style={{ color: (sla.lateDays + sla.singlePunchDays) > 0 ? 'var(--danger)' : 'inherit' }}>
+                  {sla.lateDays} / {sla.singlePunchDays}
+                </div>
+                <div className="stat-sub">Half days: {sla.halfDays}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="card">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Check-In (IST)</th>
+                    <th>Check-Out (IST)</th>
+                    <th>Work Duration</th>
+                    <th>Late</th>
+                    <th>Status</th>
+                    <th>Punches</th>
+                    <th>Device</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={8} className="table-empty"><span className="spinner" /> Syncing attendance...</td>
+                    </tr>
+                  ) : !(data?.records || []).length ? (
+                    <tr>
+                      <td colSpan={8} className="table-empty">No attendance records found for the selected filter.</td>
+                    </tr>
+                  ) : (
+                    data.records.map((r) => (
+                      <tr key={r._id || r.date}>
+                        <td style={{ whiteSpace: 'nowrap' }}><strong>{r.date}</strong></td>
+                        <td><span className="badge badge-green">{r.checkIn || '—'}</span></td>
+                        <td>{r.checkOut ? <span className="badge badge-blue">{r.checkOut}</span> : '—'}</td>
+                        <td>{formatDuration(r.workMinutes)}</td>
+                        <td>{r.lateMinutes > 0 ? `${r.lateMinutes}m` : '—'}</td>
+                        <td><AttendanceStatusBadge status={r.status} /></td>
+                        <td>{r.punchCount}</td>
+                        <td>{r.device || '—'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
