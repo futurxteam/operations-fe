@@ -6,6 +6,7 @@ const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const DAY_STYLE = {
   PRESENT: { bg: '#dcfce7', border: '#86efac', color: '#166534', label: 'Present' },
+  PAID_LEAVE: { bg: '#f3e8ff', border: '#d8b4fe', color: '#6b21a8', label: 'Paid Leave' },
   HALF_DAY: { bg: '#ffedd5', border: '#fdba74', color: '#9a3412', label: 'Half Day' },
   ABSENT: { bg: '#fee2e2', border: '#fca5a5', color: '#991b1b', label: 'Absent' },
   NON_WORKING: { bg: '#f1f5f9', border: '#cbd5e1', color: '#64748b', label: 'Off Day' },
@@ -154,13 +155,16 @@ export default function PayrollDetailView() {
             <div className="stat-sub">Payable: {summary.payableDays} days</div>
           </div>
           <div className="stat-card">
-            <div className="stat-label">Present / Half / Absent</div>
-            <div className="stat-value" style={{ fontSize: '1.35rem' }}>
-              <span style={{ color: '#166534' }}>{summary.presentDays}</span> /{' '}
-              <span style={{ color: '#9a3412' }}>{summary.halfDays}</span> /{' '}
-              <span style={{ color: '#991b1b' }}>{summary.absentDays}</span>
+            <div className="stat-label">Present / Paid Leave / Half / Absent</div>
+            <div className="stat-value" style={{ fontSize: '1.25rem' }}>
+              <span style={{ color: '#166534' }}>{summary.presentDays}P</span>{' / '}
+              <span style={{ color: '#6b21a8' }}>{summary.paidLeaveDays || 0}PL</span>{' / '}
+              <span style={{ color: '#9a3412' }}>{summary.halfDays}H</span>{' / '}
+              <span style={{ color: '#991b1b' }}>{summary.absentDays}A</span>
             </div>
-            <div className="stat-sub">Half-day rate: {summary.halfDaySalaryPercent}%</div>
+            <div className="stat-sub">
+              Half-day: {summary.halfDaySalaryPercent}% • Paid Leave: {summary.allowedPaidLeaves ?? 1}d
+            </div>
           </div>
           <div className="stat-card">
             <div className="stat-label">Receivable Salary</div>
@@ -179,6 +183,7 @@ export default function PayrollDetailView() {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.78rem' }}>
             <span className="badge badge-green">Present</span>
+            <span className="badge badge-purple">Paid Leave</span>
             <span className="badge badge-amber">Half Day</span>
             <span className="badge badge-red">Absent</span>
             <span className="badge badge-slate">Non-Working</span>
@@ -244,6 +249,7 @@ export default function PayrollDetailView() {
                 <label>Payroll Day Status</label>
                 <select className="form-control" value={overrideStatus} onChange={(e) => setOverrideStatus(e.target.value)}>
                   <option value="PRESENT">Present (Green — 100%)</option>
+                  <option value="PAID_LEAVE">Paid Leave (Violet — 100%)</option>
                   <option value="HALF_DAY">Half Day (Orange — {data?.payrollConfig?.halfDaySalaryPercent ?? 50}%)</option>
                   <option value="ABSENT">Absent (Red — 0%)</option>
                 </select>
